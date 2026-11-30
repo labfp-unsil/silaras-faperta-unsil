@@ -574,10 +574,10 @@
 
       <!-- MODE 1: PEMINDAI KAMERA -->
       <div x-show="verifyModal.tab === 'camera'" class="space-y-3 mb-4">
-        <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-video flex items-center justify-center border-2 border-emerald-700">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[3/4] sm:aspect-[4/3] min-h-[340px] max-h-[65vh] flex items-center justify-center border-2 border-emerald-700">
           <video id="silarasQrVideo" playsinline muted class="w-full h-full object-cover"></video>
           <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-            <div class="w-48 h-48 border-2 border-lime-400 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
+            <div class="w-56 h-56 sm:w-64 sm:h-64 border-2 border-lime-400 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
           </div>
           <span class="absolute bottom-3 px-3 py-1 rounded-full bg-black/70 text-lime-300 text-[11px] font-semibold">
             Arahkan kamera ke QR Code pada stempel PDF
@@ -630,48 +630,46 @@
       </div>
 
       <!-- HASIL VALIDASI SAH -->
-      <template x-if="verifyModal.result && verifyModal.result.valid">
-        <div class="rounded-2xl border-2 border-emerald-600 bg-emerald-50/60 p-4 space-y-3 text-xs">
-          <div class="flex items-center justify-between border-b border-emerald-200 pb-2.5">
-            <div class="flex items-center gap-2 text-emerald-900 font-extrabold text-sm">
-              <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
-              <span>DOKUMEN SAH &amp; TERVERIFIKASI</span>
-            </div>
-            <span class="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white font-mono text-[11px]"
-                  x-text="verifyModal.result.document.loan_id"></span>
+      <div x-show="verifyModal.result && verifyModal.result.valid"
+           class="rounded-2xl border-2 border-emerald-600 bg-emerald-50/60 p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between border-b border-emerald-200 pb-2.5">
+          <div class="flex items-center gap-2 text-emerald-900 font-extrabold text-sm">
+            <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
+            <span>DOKUMEN SAH &amp; TERVERIFIKASI</span>
           </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white font-mono text-[11px]"
+                x-text="verifyModal.result?.document?.loan_id || '-'"></span>
+        </div>
 
-          <div class="grid sm:grid-cols-2 gap-2 text-slate-700 bg-white p-3 rounded-xl border border-emerald-100">
-            <div><span class="text-slate-400 block text-[11px]">Peminjam:</span><strong x-text="verifyModal.result.document.borrower_name"></strong></div>
-            <div><span class="text-slate-400 block text-[11px]">NIM / NIP:</span><strong x-text="verifyModal.result.document.nim_nip"></strong></div>
-            <div><span class="text-slate-400 block text-[11px]">Laboratorium:</span><strong x-text="verifyModal.result.document.lab_name"></strong></div>
-            <div><span class="text-slate-400 block text-[11px]">Periode Pinjam:</span><strong x-text="`${verifyModal.result.document.loan_date} s.d. ${verifyModal.result.document.due_date}`"></strong></div>
-            <div class="sm:col-span-2"><span class="text-slate-400 block text-[11px]">Tujuan:</span><span x-text="verifyModal.result.document.purpose"></span></div>
-          </div>
+        <div class="grid sm:grid-cols-2 gap-2 text-slate-700 bg-white p-3 rounded-xl border border-emerald-100">
+          <div><span class="text-slate-400 block text-[11px]">Peminjam:</span><strong x-text="verifyModal.result?.document?.borrower_name || '-'"></strong></div>
+          <div><span class="text-slate-400 block text-[11px]">Laboratorium:</span><strong x-text="verifyModal.result?.document?.lab_name || '-'"></strong></div>
+          <div class="sm:col-span-2"><span class="text-slate-400 block text-[11px]">Periode Pinjam:</span><strong x-text="`${verifyModal.result?.document?.loan_date || '-'} s.d. ${verifyModal.result?.document?.due_date || '-'}`"></strong></div>
+          <div class="sm:col-span-2"><span class="text-slate-400 block text-[11px]">Tujuan:</span><span x-text="verifyModal.result?.document?.purpose || '-'"></span></div>
+        </div>
 
-          <!-- Rincian 3 Penandatangan Elektronik -->
-          <div>
-            <p class="font-bold text-emerald-950 mb-1.5">Rincian Tanda Tangan Elektronik (Google Auth):</p>
-            <div class="space-y-1.5">
-              <template x-for="sig in verifyModal.result.document.signatures" :key="sig.role">
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border"
-                     :class="sig.signed ? 'border-emerald-200' : 'border-slate-200 opacity-60'">
-                  <div>
-                    <div class="font-bold text-slate-900 flex items-center gap-1.5">
-                      <i class="fa-solid" :class="sig.signed ? 'fa-badge-check text-emerald-600' : 'fa-clock text-slate-400'"></i>
-                      <span x-text="sig.name"></span>
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-normal" x-text="sig.role"></span>
-                    </div>
-                    <div class="text-[11px] text-slate-500 mt-0.5" x-text="sig.signed ? `${sig.email} • ${sig.signed_at ? new Date(sig.signed_at).toLocaleString('id-ID') : '-'}` : 'Belum ditandatangani'"></div>
+        <!-- Rincian 3 Penandatangan Elektronik -->
+        <div>
+          <p class="font-bold text-emerald-950 mb-1.5">Rincian Tanda Tangan Elektronik (Google Auth):</p>
+          <div class="space-y-1.5">
+            <template x-for="(sig, idx) in (verifyModal.result?.document?.signatures || [])" :key="`${sig.role}-${idx}`">
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border"
+                   :class="sig.signed ? 'border-emerald-200' : 'border-slate-200 opacity-60'">
+                <div>
+                  <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                    <i class="fa-solid" :class="sig.signed ? 'fa-badge-check text-emerald-600' : 'fa-clock text-slate-400'"></i>
+                    <span x-text="sig.name"></span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-normal" x-text="sig.role"></span>
                   </div>
-                  <span x-show="sig.signed" class="font-mono text-[10px] px-2 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
-                        x-text="'ID:' + sig.sig_id.slice(0, 10)"></span>
+                  <div class="text-[11px] text-slate-500 mt-0.5" x-text="sig.signed ? `${sig.email} • ${sig.signed_at ? new Date(sig.signed_at).toLocaleString('id-ID') : '-'}` : 'Belum ditandatangani'"></div>
                 </div>
-              </template>
-            </div>
+                <span x-show="sig.signed" class="font-mono text-[10px] px-2 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                      x-text="'ID:' + (sig.sig_id || '').slice(0, 10)"></span>
+              </div>
+            </template>
           </div>
         </div>
-      </template>
+      </div>
     </div>
   </div>
   
