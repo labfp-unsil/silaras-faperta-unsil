@@ -445,6 +445,28 @@ export function createTransactionModule() {
                 console.warn('Arsip otomatis ke Google Drive gagal:', docErr);
                 this.showToast('Peminjaman disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
               }
+            } else if (type === 'booking' && step === 'approve_kalab') {
+              try {
+                const bookingObj = (this.dashData?.bookings || []).find((x) => x.booking_id === id);
+                if (bookingObj && typeof this.buildRoomBookingDocPayload === 'function') {
+                  const nowIso = new Date().toISOString();
+                  const enrichedBookingForDoc = {
+                    ...bookingObj,
+                    status: res.status || 'approved',
+                    approved_by: this.session?.full_name || bookingObj.approved_by,
+                    approved_at: nowIso,
+                    verified_by: bookingObj.verified_by || this.session?.full_name,
+                    verified_at: bookingObj.verified_at || nowIso,
+                  };
+                  const docPayload = await this.buildRoomBookingDocPayload(enrichedBookingForDoc);
+                  if (docPayload?.base64DataUrl) {
+                    await this.runGas('apiAttachBookingDocument', this.session.token, id, docPayload.base64DataUrl, docPayload.fileName);
+                  }
+                }
+              } catch (docErr) {
+                console.warn('Arsip otomatis dokumen ruangan ke Google Drive gagal:', docErr);
+                this.showToast('Penggunaan ruangan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
+              }
             }
 
             this.showToast(res.message || 'Status permohonan berhasil diperbarui');
