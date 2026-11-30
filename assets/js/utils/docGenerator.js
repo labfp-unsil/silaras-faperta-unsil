@@ -219,7 +219,8 @@ export function createDocGeneratorMixin() {
           const qr = window.qrcode(0, 'M');
           qr.addData(String(textPayload));
           qr.make();
-          return qr.createDataURL(4, 1);
+          // cellSize dinaikkan dari 4 -> 14, margin 1 -> 2 agar hasil QR tajam/HD
+          return qr.createDataURL(14, 2);
         } catch (_) {
           return null;
         }
@@ -430,8 +431,7 @@ export function createDocGeneratorMixin() {
       doc.setFontSize(8.5);
       doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
       doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
-      doc.setFont('times', 'normal');
-      doc.text(`NIM/NIP. ${nimNip}`, col3X, nameY + 4.2, { align: 'center' });
+      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
