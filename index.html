@@ -2325,6 +2325,16 @@
                                   class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
                             Batalkan
                           </button>
+						  
+						  <!-- Unduh / Buka Arsip Dokumen Penggunaan Ruangan dari Google Drive -->
+                          <button type="button" x-show="['approved','approved_kalab','completed'].includes(b.status)"
+                                  @click.stop.prevent="generateRoomBookingDoc(b)"
+                                  :title="b.booking_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Ruangan (.pdf)'"
+                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                            <i class="fa-brands fa-google-drive mr-1" x-show="b.booking_doc_url"></i>
+                            <i class="fa-solid fa-file-pdf mr-1" x-show="!b.booking_doc_url"></i>
+                            <span x-text="b.booking_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                          </button>
 
                           <!-- Khusus Super Admin: Hapus Data -->
                           <button type="button" x-show="isSuperAdmin()"
