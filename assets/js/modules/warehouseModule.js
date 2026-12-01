@@ -26,8 +26,15 @@ export function createWarehouseModule() {
 
     async loadWarehouse() {
           try {
-            const res = await this.runGas('apiGetWarehouseData', this.session.token);
+            const tasks = [this.runGas('apiGetWarehouseData', this.session.token)];
+            if (!this.masterItemsList || this.masterItemsList.length === 0) {
+              tasks.push(this.runGasSilent('apiGetMasterItems', this.session.token));
+            }
+            const [res, masterRes] = await Promise.all(tasks);
             this.warehouseData = res;
+            if (masterRes) {
+              this.masterItemsList = Array.isArray(masterRes) ? masterRes : (masterRes?.items || []);
+            }
           } catch (e) {
             this.showToast(e.message, 'error');
           }
