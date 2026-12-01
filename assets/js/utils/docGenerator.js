@@ -512,14 +512,23 @@ export function createDocGeneratorMixin() {
 
       const today = new Date();
       const tanggalCetak = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
-      const prof = booking.pic_profile || {};
-      const fallbackUser = (this.adminData?.users || []).find(
-        (u) => u.user_id === booking.user_id || (u.full_name && u.full_name === booking.pic_name)
-      ) || {};
+      const knownUsers = [
+        ...(this.adminData?.users || []),
+        ...(this.session?.user_id ? [this.session] : []),
+      ];
+      const findUser = (uid, name) => {
+        const cleanName = String(name || '').trim().toLowerCase();
+        return knownUsers.find(
+          (u) => (uid && u.user_id === uid) || (cleanName && String(u.full_name || '').trim().toLowerCase() === cleanName)
+        ) || {};
+      };
 
-      const namaPemohon = prof.full_name || fallbackUser.full_name || booking.pic_name || '-';
+      const prof = booking.pic_profile || {};
+      const fallbackUser = findUser(booking.user_id, booking.pic_name);
+
+      const namaPemohon = String(prof.full_name || fallbackUser.full_name || booking.pic_name || '-').trim();
       const unitProdi = prof.unit_prodi || fallbackUser.unit_prodi || booking.unit_prodi || '-';
-      const emailPemohon = prof.email || fallbackUser.email || '-';
+      const emailPemohon = String(prof.email || fallbackUser.email || '-').trim();
       const phonePemohon = prof.phone || fallbackUser.phone || '-';
       const namaLab = booking.lab_name || booking.lab_id || 'Laboratorium Fakultas Pertanian';
 
@@ -810,14 +819,14 @@ export function createDocGeneratorMixin() {
       const stampTopY = y + headerHeight + 2.5;
       const stampAreaHeight = 20.5;
 
-      const approverName = booking.approved_by || namaPejabatPenyetuju;
-      const approverUser = (this.adminData?.users || []).find((u) => u.full_name === approverName) || {};
-      const approverEmail = approverUser.email || 'kalab.fp@unsil.ac.id';
+      const approverName = String(booking.approved_by || namaPejabatPenyetuju).trim();
+      const approverUser = findUser(null, approverName);
+      const approverEmail = String(approverUser.email || 'kalab.fp@unsil.ac.id').trim();
       const isKalabSigned = ['approved', 'approved_kalab', 'completed'].includes(statusDisplay);
 
-      const verifierName = booking.verified_by || namaLaboran;
-      const verifierUser = (this.adminData?.users || []).find((u) => u.full_name === verifierName) || {};
-      const verifierEmail = verifierUser.email || 'laboran.fp@unsil.ac.id';
+      const verifierName = String(booking.verified_by || namaLaboran).trim();
+      const verifierUser = findUser(null, verifierName);
+      const verifierEmail = String(verifierUser.email || 'laboran.fp@unsil.ac.id').trim();
       const isLaboranSigned = Boolean(booking.verified_by || booking.verified_at || isKalabSigned);
 
       drawGoogleESignStamp({
