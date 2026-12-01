@@ -77,18 +77,136 @@ export function createMediaHelperMixin() {
           reader.readAsDataURL(file);
         },
 
+    async selectPrimaryRearDeviceId() {
+          if (!navigator.mediaDevices?.enumerateDevices) return null;
+          try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoInputs = devices.filter(d => d.kind === 'videoinput');
+            if (videoInputs.length <= 1) return videoInputs[0]?.deviceId || null;
+
+            const isFront = (lbl) => /front|depan|selfie|user|facing front/i.test(lbl);
+            const isAuxLens = (lbl) => /ultra|wide|0\.5|0\.6|tele|zoom|macro|depth|bokeh|tof|ir|mono/i.test(lbl);
+            const rearCameras = videoInputs.filter(d => d.label && !isFront(d.label));
+
+            if (rearCameras.length === 0) return null;
+
+            // 1. Prioritaskan kamera utama standar Android/iOS ("camera2 0, facing back" / "Back Camera" tanpa embel-embel lensa sekunder)
+            const primaryMain = rearCameras.find(d => {
+              const lbl = d.label.toLowerCase();
+              return (/camera2?\s*0\b|main|utama|1x|standard/i.test(lbl) || !isAuxLens(lbl)) && !isAuxLens(lbl);
+            });
+            if (primaryMain?.deviceId) return primaryMain.deviceId;
+
+            // 2. Fallback ke kamera belakang pertama dalam daftar
+            return rearCameras[0]?.deviceId || null;
+          } catch (_) {
+            return null;
+          }
+        },
+
+    async applyCameraAutoFocus(stream, triggerRefocus = false) {
+          const track = stream?.getVideoTracks?.()[0];
+          if (!track || typeof track.getCapabilities !== 'function') return;
+          try {
+            const caps = track.getCapabilities();
+            const advanced = [];
+
+            if (Array.isArray(caps.focusMode)) {
+              if (triggerRefocus && caps.focusMode.includes('single-shot')) {
+                await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+              }
+              if (caps.focusMode.includes('continuous')) {
+                advanced.push({ focusMode: 'continuous' });
+              } else if (caps.focusMode.includes('auto')) {
+                advanced.push({ focusMode: 'auto' });
+              }
+            }
+
+            // Pastikan zoom tetap pada 1x (tidak melebar ke ultrawide atau zoom telefoto)
+            if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+              const oneX = Math.min(Math.max(1, caps.zoom.min), caps.zoom.max);
+              advanced.push({ zoom: oneX });
+            }
+
+            if (advanced.length > 0) {
+              await track.applyConstraints({ advanced });
+            }
+          } catch (_) {}
+        },
+
+    async triggerCameraTapFocus() {
+          if (!this.cameraModal?.stream) return;
+          await this.applyCameraAutoFocus(this.cameraModal.stream, true);
+        },
+
     async openCameraModal(target) {
           this.cameraModal.open = true;
           this.cameraModal.target = target;
           try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-              video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1080 } }
-            });
+            // Minta izin awal bila label device belum terbuka, lalu pilih kamera utama (bukan ultrawide/telefoto)
+            let primaryDeviceId = await this.selectPrimaryRearDeviceId();
+            let stream;
+
+            if (primaryDeviceId) {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                  deviceId: { exact: primaryDeviceId },
+                  aspectRatio: { ideal: 1 },
+                  width: { ideal: 1080 },
+                  height: { ideal: 1080 }
+                },
+                audio: false
+              });
+            } else {
+              const tempStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                  facingMode: { exact: 'environment' },
+                  aspectRatio: { ideal: 1 },
+                  width: { ideal: 1080 },
+                  height: { ideal: 1080 }
+                },
+                audio: false
+              });
+              const resolvedId = await this.selectPrimaryRearDeviceId();
+              const currentId = tempStream.getVideoTracks()[0]?.getSettings?.()?.deviceId;
+              if (resolvedId && resolvedId !== currentId) {
+                tempStream.getTracks().forEach(t => t.stop());
+                stream = await navigator.mediaDevices.getUserMedia({
+                  video: {
+                    deviceId: { exact: resolvedId },
+                    aspectRatio: { ideal: 1 },
+                    width: { ideal: 1080 },
+                    height: { ideal: 1080 }
+                  },
+                  audio: false
+                });
+              } else {
+                stream = tempStream;
+              }
+            }
+
             this.cameraModal.stream = stream;
-            document.getElementById('silarasCameraVideo').srcObject = stream;
+            const videoEl = document.getElementById('silarasCameraVideo');
+            if (videoEl) {
+              videoEl.srcObject = stream;
+              await videoEl.play().catch(() => {});
+            }
+            await this.applyCameraAutoFocus(stream, false);
           } catch (e) {
-            this.showToast('Kamera tidak dapat diakses: ' + e.message, 'error');
-            this.closeCameraModal();
+            // Fallback universal jika device tidak mendukung exact constraint
+            try {
+              const fallbackStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment', aspectRatio: { ideal: 1 }, width: { ideal: 1080 }, height: { ideal: 1080 } },
+                audio: false
+              });
+              this.cameraModal.stream = fallbackStream;
+              const videoEl = document.getElementById('silarasCameraVideo');
+              if (videoEl) videoEl.srcObject = fallbackStream;
+              await this.applyCameraAutoFocus(fallbackStream, false);
+            } catch (err2) {
+              this.showToast('Kamera tidak dapat diakses: ' + (err2?.message || e.message), 'error');
+              this.closeCameraModal();
+            }
           }
         },
 
