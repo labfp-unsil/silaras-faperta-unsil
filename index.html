@@ -1323,7 +1323,7 @@
                 </div>
                 <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
                   <div>
-                    <p class="text-[11px] font-semibold text-emerald-800" x-text="row.location_name"></p>
+                    <p class="text-[11px] font-semibold text-emerald-800" x-text="row.location_name || row.lab_name || (dashData.laboratories || session?.accessible_labs || []).find(l => l.lab_id === row.location_id)?.lab_name || row.location_id"></p>
                     <h4 class="font-bold text-slate-900 text-sm mt-0.5" x-text="row.item_name"></h4>
                     <p class="text-xs text-slate-500 truncate" x-text="row.maker_type_spec"></p>
                   </div>
@@ -1380,7 +1380,7 @@
                       <button type="button" @click="openInvDetailModal(row)" class="font-bold text-slate-900 hover:text-emerald-800 text-left" x-text="row.item_name"></button>
                       <p class="text-xs text-slate-500" x-text="row.maker_type_spec"></p>
                     </td>
-                    <td class="px-4 py-3 text-xs font-medium" x-text="row.location_name"></td>
+                    <td class="px-4 py-3 text-xs font-medium" x-text="row.location_name || row.lab_name || (dashData.laboratories || session?.accessible_labs || []).find(l => l.lab_id === row.location_id)?.lab_name || row.location_id"></td>
                     <td x-show="currentInvCategory() === 'Alat'" class="px-4 py-3 text-xs">
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
                             :class="getConditionBadgeClass(row.condition_status || 'Baik')"
@@ -3131,7 +3131,7 @@
       </div>
       <div class="text-xs space-y-1.5 bg-slate-50 p-4 rounded-xl">
         <p><b>Spesifikasi:</b> <span x-text="invDetailModal.item?.maker_type_spec || '-'"></span></p>
-        <p><b>Lokasi:</b> <span x-text="invDetailModal.item?.location_name"></span></p>
+        <p><b>Lokasi:</b> <span x-text="invDetailModal.item?.location_name || invDetailModal.item?.lab_name || (dashData.laboratories || session?.accessible_labs || []).find(l => l.lab_id === invDetailModal.item?.location_id)?.lab_name || invDetailModal.item?.location_id || '-'"></span></p>
         <p><b>Stok Tersedia:</b> <span class="font-bold text-emerald-700" x-text="invDetailModal.item?.qty_available + ' ' + (invDetailModal.item?.unit || '')"></span></p>
         <template x-if="currentInvCategory() === 'Bahan Kimia'">
           <div class="space-y-1 pt-1 border-t">
