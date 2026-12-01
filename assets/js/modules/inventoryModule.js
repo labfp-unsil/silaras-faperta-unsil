@@ -319,6 +319,10 @@ export function createInventoryModule() {
               is_edit: true,
               data: {
                 ...row,
+                expiry_date: row.expiry_date ? String(row.expiry_date).slice(0, 10) : '',
+                grade: row.grade || row.model || '',
+                ghs_symbol: row.ghs_symbol || row.hazard_class || '',
+                stock_qty: Number(row.stock_qty ?? row.qty_available ?? 0),
                 condition_status: currentCond,
                 original_condition_status: currentCond,
                 split_qty: totalStock > 0 ? totalStock : 1,
@@ -345,9 +349,12 @@ export function createInventoryModule() {
                 max_split_qty: 1,
                 damage_notes: '',
                 qty_available: '',
+                stock_qty: '',
                 batch_lot: '',
                 expiry_date: '',
                 cas_number: '',
+                grade: '',
+                ghs_symbol: '',
                 storage_position: '',
                 photo_base64: '',
                 photo_url: ''
