@@ -144,7 +144,10 @@ export function createInventoryModule() {
           if (!this.session || !this.session.active_lab_id || this.session.active_lab_id === 'ALL') {
             return 'Semua Lokasi Akses';
           }
-          if (this.session.active_lab_id === 'GUDANG') return 'Gudang Pusat';
+          if (this.session.active_lab_id === 'GUDANG') {
+			const gudang = (this.session.accessible_labs || []).find(l => l.lab_id === 'GUDANG');
+			return gudang ? gudang.lab_name : 'Gudang Utama Fakultas';
+		  }
           const found = (this.session.accessible_labs || []).find(l => l.lab_id === this.session.active_lab_id);
           return found ? found.lab_name : this.session.active_lab_id;
         },
