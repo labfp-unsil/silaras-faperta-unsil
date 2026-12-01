@@ -1366,6 +1366,7 @@
                   </th>
                   <th class="px-4 py-3">Lokasi</th>
                   <th x-show="currentInvCategory() === 'Alat'" class="px-4 py-3">Kondisi</th>
+                  <th x-show="currentInvCategory() === 'Bahan Kimia'" class="px-4 py-3">Identitas &amp; Bahaya (CAS / GHS)</th>
                   <th class="px-4 py-3">Rincian Stok</th>
                   <th class="px-4 py-3">Keterangan / Batch</th>
                   <th class="px-4 py-3">Aksi</th>
@@ -1385,6 +1386,12 @@
                             :class="getConditionBadgeClass(row.condition_status || 'Baik')"
                             x-text="row.condition_status || 'Baik'"></span>
                     </td>
+                    <!-- Kolom Tambahan Khusus Bahan Kimia -->
+                    <td x-show="currentInvCategory() === 'Bahan Kimia'" class="px-4 py-3 text-xs space-y-0.5">
+                      <div class="font-mono text-[11px] text-slate-700">CAS: <b x-text="row.cas_number || '-'"></b></div>
+                      <div class="text-[11px] text-slate-600">Grade: <span x-text="row.grade || '-'"></span></div>
+                      <span x-show="row.ghs_symbol" class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]" x-text="row.ghs_symbol"></span>
+                    </td>
                     <td class="px-4 py-3 text-xs">
                       <template x-if="currentInvCategory() === 'Alat'">
                         <span>
@@ -1401,9 +1408,11 @@
                     <td class="px-4 py-3 text-xs">
                       <span x-show="currentInvCategory() === 'Alat'" x-text="(row.bmn_category || '-') + ' (' + (row.acquisition_year || '-') + ')'"></span>
                       <span x-show="currentInvCategory() !== 'Alat'" x-text="'Batch: ' + (row.batch_lot || '-') + ' | Exp: ' + (row.expiry_date || '-')"></span>
+                      <div x-show="currentInvCategory() === 'Bahan Kimia' && row.storage_position" class="text-[11px] text-emerald-800 font-medium mt-0.5" x-text="'Rak: ' + row.storage_position"></div>
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3 space-x-1 whitespace-nowrap">
                       <button type="button" @click="openInvDetailModal(row)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100">Detail</button>
+                      <button type="button" x-show="canEdit(activeMenu)" @click="openInvFormModal(row)" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold hover:bg-blue-100">Edit</button>
                     </td>
                   </tr>
                 </template>
@@ -1566,7 +1575,13 @@
                 <p class="text-[11px] text-slate-500">Klik kartu atau baris barang untuk melihat rincian lengkap, mengedit, atau menghapus data.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <input type="text" x-model="whStockSearch" placeholder="Cari nama / ID barang..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
+                <select x-model="whCategoryFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700">
+                  <option value="ALL">Semua Kategori</option>
+                  <option value="Alat">Alat</option>
+                  <option value="Bahan">Bahan</option>
+                  <option value="Bahan Kimia">Bahan Kimia</option>
+                </select>
+                <input type="text" x-model="whStockSearch" placeholder="Cari nama / ID / CAS..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
                 <select x-model="whSortOrder" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700">
                   <option value="asc">Urutkan: Nama A → Z (Asc)</option>
                   <option value="desc">Urutkan: Nama Z → A (Desc)</option>
@@ -1621,7 +1636,11 @@
                       <td class="px-3 py-2 font-mono text-xs" x-text="st.item_id"></td>
                       <td class="px-3 py-2 text-xs" x-text="st.category"></td>
                       <td class="px-3 py-2 font-semibold text-emerald-950" x-text="st.item_name"></td>
-                      <td class="px-3 py-2 text-xs" x-text="st.category === 'Alat' ? (st.bmn_category || '-') : ('Batch: ' + (st.batch_lot || '-') + ' | Exp: ' + (st.expiry_date || '-'))"></td>
+                      <td class="px-3 py-2 text-xs">
+						<span x-show="st.category === 'Alat'" x-text="st.bmn_category || '-'"></span>
+						<span x-show="st.category !== 'Alat'" x-text="'Batch: ' + (st.batch_lot || '-') + ' | Exp: ' + (st.expiry_date || '-')"></span>
+						<div x-show="st.category === 'Bahan Kimia' && st.cas_number" class="text-[11px] font-mono text-amber-800 font-semibold" x-text="'CAS: ' + st.cas_number"></div>
+					  </td>
                       <td class="px-3 py-2 font-bold text-emerald-800" x-text="st.qty_available + ' ' + st.unit"></td>
                       <td class="px-3 py-2">
                         <button type="button" @click.stop="openWhDetailModal(st)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100">Detail / Edit</button>
@@ -3345,14 +3364,26 @@
         </template>
 
         <template x-if="currentInvCategory() === 'Bahan Kimia'">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block font-bold mb-1">CAS Number</label>
-              <input type="text" x-model="invFormModal.data.cas_number" placeholder="Contoh: 64-17-5" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          <div class="space-y-2 p-3 bg-amber-50/60 border border-amber-200 rounded-xl">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold mb-1">CAS Number</label>
+                <input type="text" x-model="invFormModal.data.cas_number" placeholder="Contoh: 64-17-5" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Posisi Rak / Lemari</label>
+                <input type="text" x-model="invFormModal.data.storage_position" placeholder="Contoh: Lemari Asam A1" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+              </div>
             </div>
-            <div>
-              <label class="block font-bold mb-1">Posisi Rak / Lemari</label>
-              <input type="text" x-model="invFormModal.data.storage_position" placeholder="Contoh: Lemari Asam A1" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold mb-1">Grade / Model</label>
+                <input type="text" list="gradeHistoryList" x-model="invFormModal.data.grade" placeholder="Contoh: PA / Teknis" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Simbol GHS / Class</label>
+                <input type="text" list="ghsHistoryList" x-model="invFormModal.data.ghs_symbol" placeholder="Contoh: Flammable / Corrosive" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+              </div>
             </div>
           </div>
         </template>
