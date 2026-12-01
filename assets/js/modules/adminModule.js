@@ -259,6 +259,20 @@ export function createAdminModule() {
             this.labModal.open = false;
             this.showToast(res.message || 'Data laboratorium berhasil disimpan');
             await this.loadAdminSettings();
+
+            // Sinkronkan daftar laboratorium aktif ke state global & dropdown akses lokasi
+            const updatedLabs = Array.isArray(this.adminData?.labs) ? this.adminData.labs : [];
+            if (updatedLabs.length > 0) {
+              this.dashData.laboratories = updatedLabs;
+              if (this.session && Array.isArray(this.session.accessible_labs)) {
+                const nameById = new Map(updatedLabs.map(l => [String(l.lab_id).trim(), String(l.lab_name).trim()]));
+                this.session.accessible_labs = this.session.accessible_labs.map(item => ({
+                  ...item,
+                  lab_name: nameById.get(String(item.lab_id).trim()) || item.lab_name
+                }));
+              }
+            }
+
             await this.loadPublicHome();
           } catch (e) {
             this.showToast(e.message, 'error');
