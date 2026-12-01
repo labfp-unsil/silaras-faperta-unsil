@@ -467,6 +467,28 @@ export function createTransactionModule() {
                 console.warn('Arsip otomatis dokumen ruangan ke Google Drive gagal:', docErr);
                 this.showToast('Penggunaan ruangan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
               }
+            } else if (type === 'usage' && step === 'approve_kalab') {
+              try {
+                const usageObj = (this.dashData?.usages || []).find((x) => x.usage_id === id);
+                if (usageObj && typeof this.buildMaterialUsageDocPayload === 'function') {
+                  const nowIso = new Date().toISOString();
+                  const enrichedUsageForDoc = {
+                    ...usageObj,
+                    status: res.status || 'approved',
+                    approved_by: this.session?.full_name || usageObj.approved_by,
+                    approved_at: nowIso,
+                    verified_by: usageObj.verified_by || this.session?.full_name,
+                    verified_at: usageObj.verified_at || nowIso,
+                  };
+                  const docPayload = await this.buildMaterialUsageDocPayload(enrichedUsageForDoc);
+                  if (docPayload?.base64DataUrl) {
+                    await this.runGas('apiAttachUsageDocument', this.session.token, id, docPayload.base64DataUrl, docPayload.fileName);
+                  }
+                }
+              } catch (docErr) {
+                console.warn('Arsip otomatis dokumen bahan/kimia ke Google Drive gagal:', docErr);
+                this.showToast('Penggunaan bahan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
+              }
             }
 
             this.showToast(res.message || 'Status permohonan berhasil diperbarui');
