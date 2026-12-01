@@ -927,6 +927,455 @@ export function createDocGeneratorMixin() {
       this.showToast('Dokumen Penggunaan Ruangan (.pdf) berhasil diunduh');
     },
 
+    async buildMaterialUsageDocPayload(usage) {
+      if (!usage) return null;
+      const jsPDF = window.jspdf?.jsPDF;
+      if (!jsPDF) {
+        throw new Error('Pustaka jsPDF belum dimuat. Muat ulang halaman dan coba lagi.');
+      }
+
+      const logoSrc = await this.getUnsilLogoDataUrl();
+      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const formatDateIndo = (ymd) => {
+        const raw = String(ymd || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw || '-';
+        const [y, m, d] = raw.split('-');
+        return `${Number(d)} ${months[Number(m) - 1] || m} ${y}`;
+      };
+
+      const today = new Date();
+      const tanggalCetak = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
+      const prof = usage.requester_profile || {};
+      const fallbackUser = (this.adminData?.users || []).find(
+        (u) => u.user_id === usage.user_id || (u.full_name && u.full_name === usage.requester_name)
+      ) || {};
+
+      const namaPemohon = prof.full_name || fallbackUser.full_name || usage.requester_name || '-';
+      const unitProdi = prof.unit_prodi || fallbackUser.unit_prodi || usage.unit_prodi || '-';
+      const emailPemohon = prof.email || fallbackUser.email || '-';
+      const phonePemohon = prof.phone || fallbackUser.phone || '-';
+      const namaLab = usage.lab_name || usage.lab_id || 'Laboratorium Fakultas Pertanian';
+      const kategoriBahan = String(usage.category || 'Bahan & Bahan Kimia');
+
+      const allLabs = [
+        ...(this.dashData?.laboratories || []),
+        ...(this.adminData?.labs || []),
+        ...(this.publicData?.labs || []),
+      ];
+      const labInfo = allLabs.find((lb) => lb.lab_id === usage.lab_id || lb.lab_name === namaLab) || {};
+      const jabatanPenyetuju = labInfo.approver_role || 'Kepala Laboratorium';
+      const labelJabatanTtd = jabatanPenyetuju === 'Wakil Dekan Bidang Akademik'
+        ? 'Wakil Dekan Bidang Akademik'
+        : `Kepala ${namaLab}`;
+      const namaPejabatPenyetuju = labInfo.pic_name || '....................................................';
+      const namaLaboran = (labInfo.laboran_name && String(labInfo.laboran_name).trim())
+        ? String(labInfo.laboran_name).trim()
+        : '........................................';
+
+      const itemsList = Array.isArray(usage.items) ? usage.items : [];
+      const statusDisplay = (!usage.status || ['pending_verification', 'verified_laboran'].includes(usage.status))
+        ? 'approved'
+        : usage.status;
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 18;
+      const contentWidth = pageWidth - marginX * 2;
+      let y = 14;
+
+      // 1. KOP SURAT + LOGO UNSIL 3 x 3 cm
+      if (logoSrc && logoSrc.startsWith('data:image')) {
+        doc.addImage(logoSrc, 'PNG', marginX, y, 30, 30);
+      }
+
+      const textCenterX = marginX + 32 + (contentWidth - 32) / 2;
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('times', 'bold');
+      doc.setFontSize(11.5);
+      doc.text('KEMENTERIAN PENDIDIKAN TINGGI,', textCenterX, y + 4.5, { align: 'center' });
+      doc.text('SAINS, DAN TEKNOLOGI', textCenterX, y + 9.2, { align: 'center' });
+      doc.setFontSize(13.5);
+      doc.text('UNIVERSITAS SILIWANGI', textCenterX, y + 14.5, { align: 'center' });
+      doc.setFontSize(12.5);
+      doc.text('FAKULTAS PERTANIAN', textCenterX, y + 19.5, { align: 'center' });
+
+      doc.setFont('times', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('Kampus 2, Jalan Tamansari, Kelurahan Mugarsari, Kecamatan Tamansari', textCenterX, y + 23.8, { align: 'center' });
+      doc.text('Kota Tasikmalaya, Kode Pos 46191', textCenterX, y + 27.3, { align: 'center' });
+      doc.text('Telepon (0265) 330634, 333092 Faksimil (0265) 325812', textCenterX, y + 30.8, { align: 'center' });
+      doc.text('Laman: http://unsil.ac.id/fakultas/fakultas-pertanian/ Pos-el: fp@unsil.ac.id', textCenterX, y + 34.3, { align: 'center' });
+
+      y += 37;
+      doc.setLineWidth(0.7);
+      doc.line(marginX, y, pageWidth - marginX, y);
+      doc.setLineWidth(0.25);
+      doc.line(marginX, y + 1.1, pageWidth - marginX, y + 1.1);
+
+      // 2. JUDUL & NOMOR TRANSAKSI
+      y += 8.5;
+      doc.setFont('times', 'bold');
+      doc.setFontSize(12.5);
+      const titleText = 'FORMULIR PENGGUNAAN BAHAN & BAHAN KIMIA LABORATORIUM';
+      doc.text(titleText, pageWidth / 2, y, { align: 'center' });
+      const titleW = doc.getTextWidth(titleText);
+      doc.setLineWidth(0.35);
+      doc.line((pageWidth - titleW) / 2, y + 1, (pageWidth + titleW) / 2, y + 1);
+
+      y += 5.5;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(11);
+      const nomorPrefix = 'Nomor Transaksi: ';
+      const nomorVal = String(usage.usage_id || '-');
+      const totalNomorW = doc.getTextWidth(nomorPrefix) + doc.setFont('times', 'bold').getTextWidth(nomorVal);
+      const nomorStartX = (pageWidth - totalNomorW) / 2;
+      doc.setFont('times', 'normal');
+      doc.text(nomorPrefix, nomorStartX, y);
+      doc.setFont('times', 'bold');
+      doc.text(nomorVal, nomorStartX + doc.getTextWidth(nomorPrefix), y);
+
+      // 3. IDENTITAS PEMOHON (Tanpa NIM/NIP)
+      y += 8;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(11);
+      doc.text('Yang bertanda tangan di bawah ini:', marginX, y);
+      y += 5.5;
+
+      const infoRows = [
+        ['Nama Pemohon', namaPemohon, true],
+        ['Unit / Program Studi', unitProdi, false],
+        ['Email / No. HP', `${emailPemohon} / ${phonePemohon}`, false],
+        ['Laboratorium / Gudang', namaLab, true],
+        ['Kategori & Kegiatan', `${kategoriBahan} — ${usage.activity_type || '-'}`, false],
+        ['Dosen Pembimbing', usage.supervisor_name || '-', false],
+        ['Tanggal Penggunaan', formatDateIndo(usage.usage_date), false],
+        ['Tujuan Penggunaan', usage.purpose || '-', false],
+      ];
+
+      for (const [label, val, isBold] of infoRows) {
+        doc.setFont('times', 'normal');
+        doc.text(label, marginX + 1, y);
+        doc.text(':', marginX + 48, y);
+        doc.setFont('times', isBold ? 'bold' : 'normal');
+        const wrappedVal = doc.splitTextToSize(String(val), contentWidth - 52);
+        doc.text(wrappedVal, marginX + 51, y);
+        y += Math.max(5.5, wrappedVal.length * 5);
+      }
+
+      // 4. TABEL RINCIAN BAHAN & BAHAN KIMIA
+      y += 2;
+      doc.setFont('times', 'normal');
+      doc.text('Mengajukan permohonan penggunaan bahan / bahan kimia dengan rincian sebagai berikut:', marginX, y);
+      y += 3;
+
+      const tableBody = itemsList.length > 0
+        ? itemsList.map((it, idx) => [
+            String(idx + 1),
+            String(it.item_id || '-'),
+            String(it.item_name || '-'),
+            String(it.batch_lot || '-'),
+            `${Number(it.qty_dispensed ?? it.qty_requested ?? 0)} ${it.unit || 'Unit'}`,
+          ])
+        : [['-', '-', 'Tidak ada rincian bahan.', '-', '-']];
+
+      doc.autoTable({
+        startY: y,
+        margin: { left: marginX, right: marginX, top: 15, bottom: 15 },
+        head: [['No', 'Kode Item', 'Nama Bahan / Bahan Kimia', 'Batch / Lot', 'Jumlah']],
+        body: tableBody,
+        theme: 'grid',
+        styles: {
+          font: 'times',
+          fontSize: 10.5,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          cellPadding: 2.2,
+          valign: 'middle',
+        },
+        headStyles: {
+          fillColor: [240, 240, 240],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+          halign: 'center',
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 11 },
+          1: { halign: 'center', cellWidth: 26 },
+          3: { halign: 'center', cellWidth: 28 },
+          4: { halign: 'center', cellWidth: 26 },
+        },
+      });
+
+      y = doc.lastAutoTable.finalY + 5;
+
+      // 5. KOTAK PERNYATAAN PENANGANAN BAHAN & K3 KIMIA
+      const rulesBoxH = 22;
+      if (y + rulesBoxH + 54 > pageHeight - 14) {
+        doc.addPage();
+        y = 18;
+      }
+
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.3);
+      doc.rect(marginX, y, contentWidth, rulesBoxH, 'FD');
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(9.5);
+      doc.text('Status Permohonan:', marginX + 3, y + 5);
+      doc.setFont('times', 'normal');
+      doc.text(`DISETUJUI KEPALA LABORATORIUM (${statusDisplay})`, marginX + 34, y + 5);
+
+      const tataTertib = 'Pemohon wajib menggunakan Alat Pelindung Diri (APD) standar, membaca Lembar Data Keselamatan Bahan (MSDS/SDS) sebelum bekerja, menggunakan bahan sesuai takaran yang disetujui, serta menangani sisa bahan/limbah kimia sesuai prosedur K3 laboratorium.';
+      const wrappedRules = doc.splitTextToSize(tataTertib, contentWidth - 6);
+      doc.text(wrappedRules, marginX + 3, y + 10);
+
+      y += rulesBoxH + 7;
+
+      // 6. BLOK TANDA TANGAN ELEKTRONIK + QR CODE HD
+      const buildQrDataUrl = (textPayload) => {
+        try {
+          if (typeof window.qrcode !== 'function') return null;
+          const qr = window.qrcode(0, 'M');
+          qr.addData(String(textPayload));
+          qr.make();
+          return qr.createDataURL(14, 2);
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const computeDocDigest = (rawInput) => {
+        let h1 = 0xdeadbeef ^ rawInput.length;
+        let h2 = 0x41c6ce57 ^ rawInput.length;
+        for (let i = 0; i < rawInput.length; i++) {
+          const ch = rawInput.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).toUpperCase().padStart(14, '0');
+      };
+
+      const formatSignTimestamp = (isoStr) => {
+        if (!isoStr) return '-';
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 16);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy}, ${hh}.${min}`;
+      };
+
+      const drawGoogleESignStamp = ({ centerX, topY, boxWidth, roleLabel, signerName, signerEmail, signedAt, isSigned }) => {
+        const stampW = boxWidth;
+        const stampH = 19.5;
+        const boxX = centerX - stampW / 2;
+        const boxY = topY;
+
+        if (!isSigned) {
+          doc.setDrawColor(160, 160, 160);
+          doc.setLineDashPattern([1.2, 1.2], 0);
+          doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'S');
+          doc.setLineDashPattern([], 0);
+          doc.setFont('times', 'italic');
+          doc.setFontSize(8.5);
+          doc.setTextColor(120, 120, 120);
+          doc.text('Menunggu Tanda Tangan', centerX, boxY + 9, { align: 'center' });
+          doc.text('Elektronik Terverifikasi', centerX, boxY + 13, { align: 'center' });
+          doc.setTextColor(0, 0, 0);
+          return;
+        }
+
+        const docId = String(usage.usage_id || 'SILARAS').trim().toUpperCase();
+        const normPayload = `${docId}|${String(roleLabel).trim().toLowerCase()}|${String(signerName).trim().toLowerCase()}|${String(signerEmail).trim().toLowerCase()}`;
+        const sigHash = computeDocDigest(normPayload).slice(0, 10);
+
+        const basePublicUrl = `${window.location.origin}${window.location.pathname}`;
+        const verifyUrl = new URL(basePublicUrl);
+        verifyUrl.searchParams.set('verify_doc', docId);
+        verifyUrl.searchParams.set('sig', sigHash);
+        const qrImg = buildQrDataUrl(verifyUrl.toString());
+
+        doc.setFillColor(246, 252, 248);
+        doc.setDrawColor(22, 101, 52);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'FD');
+
+        const qrSize = 16.5;
+        if (qrImg) {
+          doc.addImage(qrImg, 'PNG', boxX + 1.5, boxY + 1.5, qrSize, qrSize);
+        }
+
+        const textX = boxX + qrSize + 2.8;
+        const maxTextW = stampW - qrSize - 4.2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.6);
+        doc.setTextColor(22, 101, 52);
+        doc.text('E-SIGNED VIA GOOGLE', textX, boxY + 4.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.7);
+        doc.setTextColor(30, 41, 59);
+        const emailLines = doc.splitTextToSize(String(signerEmail || '-'), maxTextW);
+        doc.text(emailLines.slice(0, 2), textX, boxY + 7.7);
+
+        doc.setFontSize(5.4);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Wkt: ${formatSignTimestamp(signedAt)}`, textX, boxY + 14.3);
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(5.6);
+        doc.setTextColor(15, 23, 42);
+        doc.text(`ID:${sigHash}`, textX, boxY + 17.6);
+        doc.setTextColor(0, 0, 0);
+      };
+
+      const colW = contentWidth / 3;
+      const col1X = marginX + colW * 0.5;
+      const col2X = marginX + colW * 1.5;
+      const col3X = marginX + colW * 2.5;
+      const stampBoxWidth = colW - 4;
+
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10.5);
+      doc.text('Menyetujui,', col1X, y, { align: 'center' });
+      doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
+      doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
+
+      y += 4.8;
+      const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
+      doc.text(jabatanLines, col1X, y, { align: 'center' });
+      doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
+      doc.text('Pemohon Bahan', col3X, y, { align: 'center' });
+
+      const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
+      const stampTopY = y + headerHeight + 2.5;
+      const stampAreaHeight = 20.5;
+
+      const approverName = usage.approved_by || namaPejabatPenyetuju;
+      const approverUser = (this.adminData?.users || []).find((u) => u.full_name === approverName) || {};
+      const approverEmail = approverUser.email || 'kalab.fp@unsil.ac.id';
+      const isKalabSigned = ['approved', 'approved_kalab', 'dispensed', 'completed'].includes(statusDisplay);
+
+      const verifierName = usage.verified_by || namaLaboran;
+      const verifierUser = (this.adminData?.users || []).find((u) => u.full_name === verifierName) || {};
+      const verifierEmail = verifierUser.email || 'laboran.fp@unsil.ac.id';
+      const isLaboranSigned = Boolean(usage.verified_by || usage.verified_at || isKalabSigned);
+
+      drawGoogleESignStamp({
+        centerX: col1X,
+        topY: stampTopY,
+        boxWidth: stampBoxWidth,
+        roleLabel: jabatanPenyetuju,
+        signerName: approverName,
+        signerEmail: approverEmail,
+        signedAt: usage.approved_at || usage.updated_at || usage.created_at,
+        isSigned: isKalabSigned,
+      });
+
+      drawGoogleESignStamp({
+        centerX: col2X,
+        topY: stampTopY,
+        boxWidth: stampBoxWidth,
+        roleLabel: 'Laboran Pengelola',
+        signerName: verifierName,
+        signerEmail: verifierEmail,
+        signedAt: usage.verified_at || usage.approved_at || usage.created_at,
+        isSigned: isLaboranSigned,
+      });
+
+      drawGoogleESignStamp({
+        centerX: col3X,
+        topY: stampTopY,
+        boxWidth: stampBoxWidth,
+        roleLabel: 'Pemohon Bahan',
+        signerName: namaPemohon,
+        signerEmail: emailPemohon,
+        signedAt: usage.created_at,
+        isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
+      });
+
+      const nameY = stampTopY + stampAreaHeight + 3.2;
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10);
+      doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
+      doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
+      doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+
+      doc.setFont('times', 'italic');
+      doc.setFontSize(8.5);
+      doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
+      doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
+      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+
+      const pdfBlob = doc.output('blob');
+      const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
+      let binary = '';
+      for (let i = 0; i < pdfBytes.length; i++) {
+        binary += String.fromCharCode(pdfBytes[i]);
+      }
+      const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
+      const fileName = `Formulir_Penggunaan_Bahan_${usage.usage_id || 'SILARAS'}.pdf`;
+      return { pdfBlob, base64DataUrl, fileName };
+    },
+
+    async generateMaterialUsageDoc(usage) {
+      if (!usage) return;
+      const now = Date.now();
+      const lockKey = String(usage.usage_id || 'SILARAS_USG');
+      if (this._lastUsageDocKey === lockKey && now - (this._lastUsageDocTime || 0) < 1200) {
+        return;
+      }
+      this._lastUsageDocKey = lockKey;
+      this._lastUsageDocTime = now;
+
+      if (usage.usage_doc_url && /^https?:\/\//i.test(usage.usage_doc_url)) {
+        const rawUrl = String(usage.usage_doc_url);
+        const idMatch = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const downloadUrl = idMatch && idMatch[1]
+          ? `https://drive.google.com/uc?export=download&id=${idMatch[1]}`
+          : rawUrl;
+
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.download = `Formulir_Penggunaan_Bahan_${usage.usage_id || 'SILARAS'}.pdf`;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+        }, 1500);
+
+        this.showToast('Mengunduh Dokumen Penggunaan Bahan (.pdf) dari Google Drive...');
+        return;
+      }
+
+      const payload = await this.buildMaterialUsageDocPayload(usage);
+      if (!payload) return;
+
+      const url = URL.createObjectURL(payload.pdfBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = payload.fileName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        if (a.parentNode) document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1500);
+      this.showToast('Dokumen Penggunaan Bahan & Bahan Kimia (.pdf) berhasil diunduh');
+    },
+
     generateAssetDisposalBA(item) {
       if (!item) return;
       const today = new Date();
