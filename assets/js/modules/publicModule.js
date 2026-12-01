@@ -10,7 +10,7 @@ export function createPublicModule() {
 
     publicCatalogPage: 1,
 
-    publicCatalogPerPage: 12,
+    publicCatalogPerPage: 8,
 
     pubFilterLab: '',
 
