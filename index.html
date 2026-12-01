@@ -2523,6 +2523,16 @@
                             Batalkan
                           </button>
 
+                          <!-- Unduh / Buka Arsip Dokumen Penggunaan Bahan & Bahan Kimia dari Google Drive -->
+                          <button type="button" x-show="['approved','approved_kalab','dispensed','completed'].includes(u.status)"
+                                  @click.stop.prevent="generateMaterialUsageDoc(u)"
+                                  :title="u.usage_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Bahan & Bahan Kimia (.pdf)'"
+                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                            <i class="fa-brands fa-google-drive mr-1" x-show="u.usage_doc_url"></i>
+                            <i class="fa-solid fa-file-pdf mr-1" x-show="!u.usage_doc_url"></i>
+                            <span x-text="u.usage_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                          </button>
+
                           <!-- Khusus Super Admin: Hapus Data -->
                           <button type="button" x-show="isSuperAdmin()"
                                   @click="deleteTransaction('usage', u.usage_id)"
