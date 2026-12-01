@@ -3460,16 +3460,22 @@
     </div>
   </div>
 
-  <!-- MODAL KAMERA PERANGKAT -->
+  <!-- MODAL KAMERA PERANGKAT (RASIO 1:1) -->
   <div x-show="cameraModal.open" x-cloak class="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-sm text-emerald-950">Ambil Foto Barang dari Kamera</h3>
+        <div>
+          <h3 class="font-bold text-sm text-emerald-950">Ambil Foto Barang (Rasio 1:1)</h3>
+          <p class="text-[11px] text-slate-500">Posisikan barang di tengah bingkai persegi</p>
+        </div>
         <button type="button" @click="closeCameraModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <video id="silarasCameraVideo" autoplay playsinline class="w-full rounded-xl bg-black max-h-72 object-cover"></video>
+      <div class="relative w-full aspect-square rounded-xl overflow-hidden bg-black border border-slate-300">
+        <video id="silarasCameraVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+        <div class="absolute inset-4 border-2 border-dashed border-white/60 rounded-lg pointer-events-none"></div>
+      </div>
       <button type="button" @click="captureCameraFrame()" class="w-full py-2.5 rounded-xl bg-silaras-lime text-emerald-950 font-bold text-sm hover:brightness-95">
-        <i class="fa-solid fa-camera mr-1"></i> Jepret Foto
+        <i class="fa-solid fa-camera mr-1"></i> Jepret Foto 1:1
       </button>
     </div>
   </div>
