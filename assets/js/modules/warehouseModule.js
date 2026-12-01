@@ -12,7 +12,7 @@ export function createWarehouseModule() {
 
     whLogSearch: '',
 
-    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', photo_base64: '', photo_url: '' },
+    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', stock_qty: '', photo_base64: '', photo_url: '' },
 
     whInSuggestions: [],
 
@@ -127,13 +127,17 @@ export function createWarehouseModule() {
 
     openWhEditModal(item) {
       this.whDetailModal.open = false;
+      const cat = item.category || 'Bahan';
       this.whEditModal = {
         open: true,
         data: {
           inv_id: item.inv_id,
+          eq_inv_id: cat === 'Alat' ? item.inv_id : '',
+          chem_inv_id: cat === 'Bahan Kimia' ? item.inv_id : '',
+          mat_inv_id: (cat !== 'Alat' && cat !== 'Bahan Kimia') ? item.inv_id : '',
           item_id: item.item_id,
-          old_category: item.category || 'Bahan', // WAJIB ADA agar tidak dianggap pindah kategori
-          category: item.category || 'Bahan',
+          old_category: cat, // WAJIB ADA agar tidak dianggap pindah kategori
+          category: cat,
           trx_date: item.entry_date || new Date().toISOString().slice(0, 10),
           item_name: item.item_name || '',
           maker_type_spec: item.maker_type_spec || '',
@@ -144,6 +148,7 @@ export function createWarehouseModule() {
           grade: item.grade || '',
           ghs_symbol: item.ghs_symbol || '',
           qty_available: Number(item.qty_available || 0),
+          stock_qty: Number(item.stock_qty ?? item.qty_available ?? 0),
           photo_url: item.photo_url || '',
           photo_base64: ''
         }
