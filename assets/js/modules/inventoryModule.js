@@ -89,6 +89,41 @@ export function createInventoryModule() {
           return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
         },
 
+    getGradeHistoryOptions() {
+          const defaults = ['PA (Pro Analis)', 'Teknis', 'HPLC Grade', 'GC Grade', 'Food Grade', 'Pharmaceutical Grade'];
+          const set = new Set(defaults);
+          (this.masterItemsList || []).forEach(m => {
+            const g = String(m.grade || '').trim();
+            const mod = String(m.model || '').trim();
+            if (g && g !== '-') set.add(g);
+            if (mod && mod !== '-') set.add(mod);
+          });
+          return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+        },
+
+    getGhsHistoryOptions() {
+          const defaults = [
+            'Flammable (Mudah Terbakar)',
+            'Corrosive (Korosif)',
+            'Toxic (Beracun)',
+            'Oxidizer (Pengoksidasi)',
+            'Irritant / Harmful (Iritan)',
+            'Health Hazard (Bahaya Kesehatan)',
+            'Environmental Hazard (Bahaya Lingkungan)',
+            'Compressed Gas (Gas Bertekanan)',
+            'Explosive (Mudah Meledak)',
+            'Non-Hazardous (Aman)'
+          ];
+          const set = new Set(defaults);
+          (this.masterItemsList || []).forEach(m => {
+            const ghs = String(m.ghs_symbol || '').trim();
+            const haz = String(m.hazard_class || '').trim();
+            if (ghs && ghs !== '-') set.add(ghs);
+            if (haz && haz !== '-') set.add(haz);
+          });
+          return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+        },
+
     onLocationFilterChange(newLabId, source) {
           if (!this.session) return;
           this.session.active_lab_id = newLabId || 'ALL';
