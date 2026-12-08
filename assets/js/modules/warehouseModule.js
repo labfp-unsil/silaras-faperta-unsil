@@ -24,21 +24,22 @@ export function createWarehouseModule() {
 
     whEditModal: { open: false, data: {} },
 
-    async loadWarehouse() {
-          try {
-            const tasks = [this.runGas('apiGetWarehouseData', this.session.token)];
-            if (!this.masterItemsList || this.masterItemsList.length === 0) {
-              tasks.push(this.runGasSilent('apiGetMasterItems', this.session.token));
-            }
-            const [res, masterRes] = await Promise.all(tasks);
-            this.warehouseData = res;
-            if (masterRes) {
-              this.masterItemsList = Array.isArray(masterRes) ? masterRes : (masterRes?.items || []);
-            }
-          } catch (e) {
-            this.showToast(e.message, 'error');
-          }
-        },
+    async loadWarehouse(silent = false) {
+      try {
+        const runner = silent ? this.runGasSilent.bind(this) : this.runGas.bind(this);
+        const tasks = [runner('apiGetWarehouseData', this.session.token)];
+        if (!this.masterItemsList || this.masterItemsList.length === 0) {
+          tasks.push(this.runGasSilent('apiGetMasterItems', this.session.token));
+        }
+        const [res, masterRes] = await Promise.all(tasks);
+        this.warehouseData = res;
+        if (masterRes) {
+          this.masterItemsList = Array.isArray(masterRes) ? masterRes : (masterRes?.items || []);
+        }
+      } catch (e) {
+        if (!silent) this.showToast(e.message, 'error');
+      }
+    },
 
     sortedWarehouseStock() {
           const q = (this.whStockSearch || '').toLowerCase().trim();
