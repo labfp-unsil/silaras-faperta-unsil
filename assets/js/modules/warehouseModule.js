@@ -75,7 +75,7 @@ export function createWarehouseModule() {
                 maker_type_spec: it.maker_type_spec || '',
                 detail_info: detailParts.join(' | '),
                 qty: it.qty || 0,
-                unit: it.unit || '',
+                unit: it.category === 'Bahan Kimia' ? (it.qty_unit || 'Botol') : (it.unit || ''),
                 created_by: t.created_by || '-',
                 notes: t.notes || '-'
               };
@@ -176,9 +176,17 @@ export function createWarehouseModule() {
 
     async submitWhEditModal() {
       try {
-        const d = this.whEditModal.data;
+        const d = { ...this.whEditModal.data };
+        if (d.category === 'Bahan Kimia') {
+          d.qty_unit = String(d.qty_unit || 'Botol').trim();
+          d.stock_unit = String(d.stock_unit || d.unit || 'mL').trim();
+          d.unit = d.stock_unit;
+        }
         const res = await this.runGas('apiUpdateWarehouseStockItem', this.session.token, d);
         this.recordInputHistory(d.maker_type_spec, d.unit);
+        if (d.category === 'Bahan Kimia') {
+          this.recordInputHistory('', d.qty_unit);
+        }
         this.whEditModal.open = false;
         this.showToast(res.message || 'Detail barang gudang berhasil diperbarui');
         await this.loadWarehouse();
@@ -195,7 +203,7 @@ export function createWarehouseModule() {
           const ok = await this.askConfirm(`Yakin ingin menghapus "${item.item_name}" (${item.item_id}) dari Stok Gudang Pusat?`, 'Hapus Barang Gudang');
           if (!ok) return;
           try {
-            const res = await this.runGas('apiDeleteWarehouseStockItem', this.session.token, item.inv_id);
+            const res = await this.runGas('apiDeleteWarehouseStockItem', this.session.token, item.category, item.inv_id);
             this.whDetailModal.open = false;
             this.showToast(res.message || 'Barang berhasil dihapus dari gudang');
             await this.loadWarehouse();
@@ -251,9 +259,17 @@ export function createWarehouseModule() {
 
     async submitWarehouseIn() {
           try {
-            const d = this.whInForm;
+            const d = { ...this.whInForm };
+            if (d.category === 'Bahan Kimia') {
+              d.qty_unit = String(d.qty_unit || 'Botol').trim();
+              d.stock_unit = String(d.stock_unit || d.unit || 'mL').trim();
+              d.unit = d.stock_unit;
+            }
             const res = await this.runGas('apiWarehouseStockIn', this.session.token, d);
             this.recordInputHistory(d.maker_type_spec, d.unit);
+            if (d.category === 'Bahan Kimia') {
+              this.recordInputHistory('', d.qty_unit);
+            }
             this.showToast(res.message);
             this.resetWhInForm(true);
             await this.loadWarehouse();
