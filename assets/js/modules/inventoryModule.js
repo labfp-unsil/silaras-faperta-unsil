@@ -468,9 +468,17 @@ export function createInventoryModule() {
             };
           } else {
             this.invDetailModal.open = false;
-            this.usageForm.category = this.currentInvCategory();
+            const cat = this.currentInvCategory();
+            this.usageForm.category = cat;
             this.usageForm.lab_id = item.location_id;
-            this.usageForm.items = [{ inv_id: item.mat_inv_id || item.chem_inv_id, item_id: item.item_id, item_name: item.item_name, qty: 1, unit: item.unit }];
+            this.usageForm.items = [{
+              inv_id: item.mat_inv_id || item.chem_inv_id,
+              item_id: item.item_id,
+              item_name: item.item_name,
+              expiry_date: item.expiry_date || '',
+              qty: 1,
+              unit: cat === 'Bahan Kimia' ? (item.stock_unit || item.unit || 'mL') : (item.unit || '')
+            }];
             this.navigate('guna_bahan');
           }
         },
