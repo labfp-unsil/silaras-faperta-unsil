@@ -1696,14 +1696,14 @@
                 </p>
               </div>
 
-              <div class="grid sm:grid-cols-2 gap-4">
+              <div :class="whInForm.category === 'Bahan Kimia' ? 'grid grid-cols-1 gap-4' : 'grid sm:grid-cols-2 gap-4'">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">Maker / Type / Spek</label>
                   <input type="text" list="makerHistoryList" x-model="whInForm.maker_type_spec" placeholder="Pilih atau ketik manual..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
                 </div>
-                <div>
+                <div x-show="whInForm.category !== 'Bahan Kimia'">
                   <label class="block text-xs font-bold text-slate-700 mb-1">Satuan *</label>
-                  <input type="text" list="unitHistoryList" x-model="whInForm.unit" required placeholder="Pilih atau ketik manual..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+                  <input type="text" list="unitHistoryList" x-model="whInForm.unit" :required="whInForm.category !== 'Bahan Kimia'" placeholder="Pilih atau ketik manual..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
                 </div>
               </div>
 
@@ -1750,14 +1750,28 @@
 
               <div class="grid sm:grid-cols-2 gap-4 items-start">
                 <div class="space-y-3">
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1"
-                           x-text="whInForm.category === 'Bahan Kimia' ? 'Kuantitas Masuk (Kemasan) *' : 'Kuantitas Masuk *'"></label>
+                  <!-- Non Bahan Kimia -->
+                  <div x-show="whInForm.category !== 'Bahan Kimia'">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Kuantitas Masuk *</label>
                     <input type="number" step="any" min="0.01" x-model.number="whInForm.qty" required placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
                   </div>
+
+                  <!-- Khusus Bahan Kimia: Kuantitas & Satuan Kuantitas (Kemasan) -->
                   <div x-show="whInForm.category === 'Bahan Kimia'">
-                    <label class="block text-xs font-bold text-emerald-900 mb-1">Stok Bersih Masuk (mL / gr) *</label>
-                    <input type="number" step="any" min="0" x-model.number="whInForm.stock_qty" :required="whInForm.category === 'Bahan Kimia'" placeholder="Contoh: 500" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/40 rounded-xl text-sm" />
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Kuantitas &amp; Satuan Kuantitas (Kemasan) *</label>
+                    <div class="flex gap-2">
+                      <input type="number" step="any" min="0.01" x-model.number="whInForm.qty" required placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+                      <input type="text" list="unitHistoryList" x-model="whInForm.qty_unit" :required="whInForm.category === 'Bahan Kimia'" placeholder="Botol / Jerigen" class="w-28 px-2.5 py-2 border border-slate-300 rounded-xl text-sm" />
+                    </div>
+                  </div>
+
+                  <!-- Khusus Bahan Kimia: Stok & Satuan Stok (Penggunaan Kimia) -->
+                  <div x-show="whInForm.category === 'Bahan Kimia'">
+                    <label class="block text-xs font-bold text-emerald-900 mb-1">Stok &amp; Satuan Stok (Penggunaan) *</label>
+                    <div class="flex gap-2">
+                      <input type="number" step="any" min="0" x-model.number="whInForm.stock_qty" :required="whInForm.category === 'Bahan Kimia'" placeholder="Contoh: 500" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/40 rounded-xl text-sm" />
+                      <input type="text" list="unitHistoryList" x-model="whInForm.stock_unit" @input="whInForm.unit = whInForm.stock_unit" :required="whInForm.category === 'Bahan Kimia'" placeholder="mL / Gram" class="w-28 px-2.5 py-2 border border-emerald-300 bg-emerald-50/40 rounded-xl text-sm" />
+                    </div>
                   </div>
                 </div>
                 <div>
@@ -1849,9 +1863,12 @@
                     <tr>
                       <td class="px-3 py-2 font-mono text-[11px] text-emerald-800" x-text="(it.category || '-') + ' • ' + (it.item_id || '-')"></td>
                       <td class="px-3 py-2 font-semibold" x-text="it.item_name"></td>
-                      <td class="px-3 py-2" x-text="it.max_qty + ' ' + it.unit"></td>
+                      <td class="px-3 py-2" x-text="it.max_qty + ' ' + (it.category === 'Bahan Kimia' ? (it.qty_unit || 'Botol') : (it.unit || ''))"></td>
                       <td class="px-3 py-2">
-                        <input type="number" step="any" min="0.01" :max="it.max_qty" x-model.number="it.qty" class="w-24 px-2 py-1 border rounded-lg" />
+                        <div class="flex items-center gap-1.5">
+                          <input type="number" step="any" min="0.01" :max="it.max_qty" x-model.number="it.qty" class="w-24 px-2 py-1 border rounded-lg" />
+                          <span class="text-slate-600 font-medium" x-text="it.category === 'Bahan Kimia' ? (it.qty_unit || 'Botol') : (it.unit || '')"></span>
+                        </div>
                       </td>
                       <td class="px-3 py-2">
                         <button type="button" @click="whOutForm.items.splice(idx, 1)" class="text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
@@ -3016,12 +3033,29 @@
             <input type="text" x-model="whEditModal.data.ghs_symbol" class="w-full px-3 py-2 border rounded-xl" />
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3 items-center">
+        <div x-show="whEditModal.data.category === 'Bahan Kimia'" class="grid grid-cols-2 gap-3 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
           <div>
-            <label class="block font-bold mb-1">Kuantitas Stok Gudang *</label>
-            <input type="number" step="any" min="0" x-model.number="whEditModal.data.qty_available" required class="w-full px-3 py-2 border rounded-xl" />
+            <label class="block font-bold text-slate-800 mb-1">Kuantitas &amp; Satuan Kuantitas *</label>
+            <div class="flex gap-1.5">
+              <input type="number" step="any" min="0" x-model.number="whEditModal.data.qty_available" :required="whEditModal.data.category === 'Bahan Kimia'" class="w-full px-3 py-2 border bg-white rounded-xl" />
+              <input type="text" list="unitHistoryList" x-model="whEditModal.data.qty_unit" placeholder="Botol" class="w-24 px-2 py-2 border bg-white rounded-xl" />
+            </div>
           </div>
           <div>
+            <label class="block font-bold text-emerald-950 mb-1">Stok &amp; Satuan Stok *</label>
+            <div class="flex gap-1.5">
+              <input type="number" step="any" min="0" x-model.number="whEditModal.data.stock_qty" :required="whEditModal.data.category === 'Bahan Kimia'" class="w-full px-3 py-2 border border-emerald-300 bg-white rounded-xl" />
+              <input type="text" list="unitHistoryList" x-model="whEditModal.data.stock_unit" @input="whEditModal.data.unit = whEditModal.data.stock_unit" placeholder="mL / gr" class="w-24 px-2 py-2 border border-emerald-300 bg-white rounded-xl" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div x-show="whEditModal.data.category !== 'Bahan Kimia'">
+            <label class="block font-bold mb-1">Kuantitas Stok Gudang *</label>
+            <input type="number" step="any" min="0" x-model.number="whEditModal.data.qty_available" :required="whEditModal.data.category !== 'Bahan Kimia'" class="w-full px-3 py-2 border rounded-xl" />
+          </div>
+          <div :class="whEditModal.data.category === 'Bahan Kimia' ? 'col-span-2' : ''">
             <label class="block font-bold mb-1">Foto Barang (Upload / Kamera)</label>
             <div class="flex gap-2">
               <label class="px-3 py-2 rounded-xl border cursor-pointer hover:bg-slate-50">
@@ -3031,13 +3065,13 @@
             </div>
           </div>
         </div>
-		<div x-show="getWhEditMergeCandidate()" class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] leading-relaxed">
+        <div x-show="getWhEditMergeCandidate()" class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] leading-relaxed">
           <i class="fa-solid fa-code-merge mr-1 text-amber-600"></i>
           Ditemukan stok <b x-text="getWhEditMergeCandidate()?.item_name"></b> dengan tanggal kedaluwarsa yang sama
           (<b x-text="getWhEditMergeCandidate()?.expiry_date || 'Tanpa Exp'"></b>, sisa saat ini:
-          <b x-text="(getWhEditMergeCandidate()?.qty_available || 0) + ' ' + (getWhEditMergeCandidate()?.unit || '')"></b>).
+          <b x-text="(getWhEditMergeCandidate()?.qty_available || 0) + ' ' + (getWhEditMergeCandidate()?.qty_unit || getWhEditMergeCandidate()?.unit || '')"></b>).
           Saat disimpan, kuantitas (<b x-text="whEditModal.data.qty_available || 0"></b>) akan otomatis ditambahkan menjadi
-          <b x-text="(Number(getWhEditMergeCandidate()?.qty_available || 0) + Number(whEditModal.data.qty_available || 0)) + ' ' + (getWhEditMergeCandidate()?.unit || '')"></b>.
+          <b x-text="(Number(getWhEditMergeCandidate()?.qty_available || 0) + Number(whEditModal.data.qty_available || 0)) + ' ' + (getWhEditMergeCandidate()?.qty_unit || getWhEditMergeCandidate()?.unit || '')"></b>.
         </div>
         <div x-show="whEditModal.data.photo_base64 || whEditModal.data.photo_url" class="flex items-center gap-3 pt-1">
           <div class="relative inline-block">
@@ -3153,9 +3187,11 @@
       <div class="text-xs space-y-1.5 bg-slate-50 p-4 rounded-xl">
         <p><b>Spesifikasi:</b> <span x-text="invDetailModal.item?.maker_type_spec || '-'"></span></p>
         <p><b>Lokasi:</b> <span x-text="invDetailModal.item?.location_name || invDetailModal.item?.lab_name || (dashData.laboratories || session?.accessible_labs || []).find(l => l.lab_id === invDetailModal.item?.location_id)?.lab_name || invDetailModal.item?.location_id || '-'"></span></p>
-        <p><b>Stok Tersedia:</b> <span class="font-bold text-emerald-700" x-text="invDetailModal.item?.qty_available + ' ' + (invDetailModal.item?.unit || '')"></span></p>
+        <p x-show="currentInvCategory() !== 'Bahan Kimia'"><b>Stok Tersedia:</b> <span class="font-bold text-emerald-700" x-text="invDetailModal.item?.qty_available + ' ' + (invDetailModal.item?.unit || '')"></span></p>
         <template x-if="currentInvCategory() === 'Bahan Kimia'">
           <div class="space-y-1 pt-1 border-t">
+            <p><b>Kuantitas (Kemasan):</b> <span class="font-bold text-slate-900" x-text="(invDetailModal.item?.qty_available ?? 0) + ' ' + (invDetailModal.item?.qty_unit || 'Botol')"></span></p>
+            <p><b>Stok (Penggunaan):</b> <span class="font-bold text-emerald-700" x-text="(invDetailModal.item?.stock_qty ?? invDetailModal.item?.qty_available ?? 0) + ' ' + (invDetailModal.item?.stock_unit || invDetailModal.item?.unit || '')"></span></p>
             <p><b>CAS:</b> <span x-text="invDetailModal.item?.cas_number || '-'"></span> | <b>Grade:</b> <span x-text="invDetailModal.item?.grade || '-'"></span></p>
             <p><b>GHS / Class:</b> <span x-text="(invDetailModal.item?.ghs_symbol || '-') + ' / ' + (invDetailModal.item?.hazard_class || '-')"></span></p>
             <p><b>Posisi Rak:</b> <span x-text="invDetailModal.item?.storage_position || '-'"></span></p>
@@ -3290,12 +3326,12 @@
                    placeholder="Pilih riwayat atau ketik..."
                    class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
-          <div>
+          <div x-show="currentInvCategory() !== 'Bahan Kimia'">
             <label class="block font-bold mb-1">Satuan *</label>
             <input type="text"
                    list="unitHistoryList"
                    x-model="invFormModal.data.unit"
-                   required
+                   :required="currentInvCategory() !== 'Bahan Kimia'"
                    placeholder="Pilih riwayat atau ketik..."
                    class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
@@ -3387,17 +3423,17 @@
             <!-- Pemisahan Kuantitas (Kemasan) & Stok Bersih khusus Bahan Kimia -->
             <div x-show="currentInvCategory() === 'Bahan Kimia'" class="grid grid-cols-2 gap-2 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
               <div>
-                <label class="block font-bold text-emerald-950 mb-1">Kuantitas (Kemasan) *</label>
+                <label class="block font-bold text-emerald-950 mb-1">Kuantitas &amp; Satuan Kuantitas *</label>
                 <div class="flex gap-1.5">
                   <input type="number" step="any" min="0" x-model.number="invFormModal.data.qty_available" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
-                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.qty_unit" placeholder="Botol" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.qty_unit" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="Botol" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
                 </div>
               </div>
               <div>
-                <label class="block font-bold text-emerald-950 mb-1">Stok Bersih *</label>
+                <label class="block font-bold text-emerald-950 mb-1">Stok &amp; Satuan Stok *</label>
                 <div class="flex gap-1.5">
                   <input type="number" step="any" min="0" x-model.number="invFormModal.data.stock_qty" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
-                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.stock_unit" placeholder="mL / gr" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.stock_unit" @input="invFormModal.data.unit = invFormModal.data.stock_unit" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="mL / gr" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
                 </div>
               </div>
             </div>
