@@ -321,47 +321,51 @@ export function createInventoryModule() {
               open: true,
               is_edit: true,
               data: {
-                ...row,
-                expiry_date: row.expiry_date ? String(row.expiry_date).slice(0, 10) : '',
-                grade: row.grade || row.model || '',
-                ghs_symbol: row.ghs_symbol || row.hazard_class || '',
-                stock_qty: Number(row.stock_qty ?? row.qty_available ?? 0),
-                condition_status: currentCond,
-                original_condition_status: currentCond,
-                split_qty: totalStock > 0 ? totalStock : 1,
-                max_split_qty: totalStock,
-                damage_notes: row.damage_notes || '',
-                photo_base64: ''
-              }
+				...row,
+				expiry_date: row.expiry_date ? String(row.expiry_date).slice(0, 10) : '',
+				grade: row.grade || row.model || '',
+				ghs_symbol: row.ghs_symbol || row.hazard_class || '',
+				qty_unit: row.qty_unit || 'Botol',
+				stock_qty: Number(row.stock_qty ?? row.qty_available ?? 0),
+				stock_unit: row.stock_unit || row.unit || 'mL',
+				condition_status: currentCond,
+				original_condition_status: currentCond,
+				split_qty: totalStock > 0 ? totalStock : 1,
+				max_split_qty: totalStock,
+				damage_notes: row.damage_notes || '',
+				photo_base64: ''
+			  }
             };
           } else {
             this.invFormModal = {
               open: true,
               is_edit: false,
               data: {
-                location_id: '',
-                item_id: '',
-                item_name: '',
-                maker_type_spec: '',
-                unit: '',
-                acquisition_year: new Date().getFullYear(),
-                bmn_category: '',
-                condition_status: 'Baik',
-                original_condition_status: 'Baik',
-                split_qty: 1,
-                max_split_qty: 1,
-                damage_notes: '',
-                qty_available: '',
-                stock_qty: '',
-                batch_lot: '',
-                expiry_date: '',
-                cas_number: '',
-                grade: '',
-                ghs_symbol: '',
-                storage_position: '',
-                photo_base64: '',
-                photo_url: ''
-              }
+				location_id: '',
+				item_id: '',
+				item_name: '',
+				maker_type_spec: '',
+				unit: '',
+				acquisition_year: new Date().getFullYear(),
+				bmn_category: '',
+				condition_status: 'Baik',
+				original_condition_status: 'Baik',
+				split_qty: 1,
+				max_split_qty: 1,
+				damage_notes: '',
+				qty_available: '',
+				qty_unit: 'Botol',
+				stock_qty: '',
+				stock_unit: '',
+				batch_lot: '',
+				expiry_date: '',
+				cas_number: '',
+				grade: '',
+				ghs_symbol: '',
+				storage_position: '',
+				photo_base64: '',
+				photo_url: ''
+			  }
             };
           }
         },
@@ -393,18 +397,20 @@ export function createInventoryModule() {
         },
 
     selectInvFormSuggestion(m) {
-          this.invFormModal.data.item_id = m.item_id;
-          this.invFormModal.data.item_name = m.item_name;
-          if (m.maker_type_spec) this.invFormModal.data.maker_type_spec = m.maker_type_spec;
-          if (m.unit) this.invFormModal.data.unit = m.unit;
-          if (m.cas_number) this.invFormModal.data.cas_number = m.cas_number;
-          if (m.grade) this.invFormModal.data.grade = m.grade;
-          if (m.ghs_symbol) this.invFormModal.data.ghs_symbol = m.ghs_symbol;
-          if (m.photo_url && !this.invFormModal.data.photo_base64) {
-            this.invFormModal.data.photo_url = m.photo_url;
-          }
-          this.invFormSuggestions = [];
-        },
+		  this.invFormModal.data.item_id = m.item_id;
+		  this.invFormModal.data.item_name = m.item_name;
+		  if (m.maker_type_spec) this.invFormModal.data.maker_type_spec = m.maker_type_spec;
+		  if (m.unit) this.invFormModal.data.unit = m.unit;
+		  this.invFormModal.data.qty_unit = m.qty_unit || 'Botol';
+		  this.invFormModal.data.stock_unit = m.stock_unit || m.unit || 'mL';
+		  if (m.cas_number) this.invFormModal.data.cas_number = m.cas_number;
+		  if (m.grade) this.invFormModal.data.grade = m.grade;
+		  if (m.ghs_symbol) this.invFormModal.data.ghs_symbol = m.ghs_symbol;
+		  if (m.photo_url && !this.invFormModal.data.photo_base64) {
+			this.invFormModal.data.photo_url = m.photo_url;
+		  }
+		  this.invFormSuggestions = [];
+		},
 
     async submitInventoryForm() {
           try {
