@@ -1648,8 +1648,8 @@
           <div x-show="warehouseTab === 'stock'" class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="font-bold text-emerald-950">Stok Gudang Pusat</h3>
-                <p class="text-[11px] text-slate-500">Klik kartu atau baris barang untuk melihat rincian lengkap, mengedit, atau menghapus data.</p>
+                <h3 class="font-bold text-emerald-950">Stok Gudang Pusat &amp; Stok Opname Persediaan</h3>
+                <p class="text-[11px] text-slate-500">Pilih bulan/tahun untuk memisahkan data persediaan per periode atau cetak laporan Stok Opname (PDF).</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select x-model="whCategoryFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700">
@@ -1658,7 +1658,28 @@
                   <option value="Bahan">Bahan</option>
                   <option value="Bahan Kimia">Bahan Kimia</option>
                 </select>
-                <input type="text" x-model="whStockSearch" placeholder="Cari nama / ID / CAS..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
+                <select x-model="whMonthFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700" title="Pisahkan data per bulan">
+                  <option value="ALL">Semua Bulan</option>
+                  <option value="01">Januari</option>
+                  <option value="02">Februari</option>
+                  <option value="03">Maret</option>
+                  <option value="04">April</option>
+                  <option value="05">Mei</option>
+                  <option value="06">Juni</option>
+                  <option value="07">Juli</option>
+                  <option value="08">Agustus</option>
+                  <option value="09">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+                <select x-model="whYearFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700" title="Pilih Tahun Persediaan">
+                  <option value="ALL">Semua Tahun</option>
+                  <template x-for="yr in getWarehouseAvailableYears()" :key="yr">
+                    <option :value="yr" x-text="yr"></option>
+                  </template>
+                </select>
+                <input type="text" x-model="whStockSearch" placeholder="Cari nama / spek / ID..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
                 <select x-model="whSortOrder" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700">
                   <option value="asc">Urutkan: Nama A → Z (Asc)</option>
                   <option value="desc">Urutkan: Nama Z → A (Desc)</option>
@@ -1667,6 +1688,11 @@
                   <button type="button" @click="whViewMode = 'grid'" :class="whViewMode === 'grid' ? 'bg-silaras-dark text-white' : 'text-slate-600'" class="px-3 py-1 rounded-lg text-xs font-semibold">Grid</button>
                   <button type="button" @click="whViewMode = 'table'" :class="whViewMode === 'table' ? 'bg-silaras-dark text-white' : 'text-slate-600'" class="px-3 py-1 rounded-lg text-xs font-semibold">Tabel</button>
                 </div>
+                <button type="button"
+                        @click="openWhStockOpnameModal()"
+                        class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition">
+                  <i class="fa-solid fa-file-pdf"></i> Export Stok Opname
+                </button>
               </div>
             </div>
 
@@ -1680,14 +1706,17 @@
                   </div>
                   <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800" x-text="st.category + ' • ' + st.item_id"></span>
                   <h4 class="font-bold text-sm text-slate-900" x-text="st.item_name"></h4>
+                  <p class="text-[11px] text-slate-500 truncate" x-text="'Spek: ' + (st.maker_type_spec || '-')"></p>
                   <p x-show="st.category !== 'Alat' && st.expiry_date" class="text-[11px] text-slate-500">Exp: <b x-text="st.expiry_date"></b></p>
-                  <p x-show="st.category !== 'Bahan Kimia'" class="text-xs font-bold text-emerald-700">Sisa Gudang: <span x-text="st.qty_available + ' ' + st.unit"></span></p>
-                  <div x-show="st.category === 'Bahan Kimia'" class="text-xs space-y-0.5 pt-1 border-t border-slate-100">
-                    <p class="text-slate-700">Kuantitas: <b class="text-slate-900" x-text="(st.qty_available ?? 0) + ' ' + (st.qty_unit || 'Botol')"></b></p>
-                    <p class="text-emerald-800">Stok: <b class="text-emerald-900" x-text="(st.stock_qty ?? st.qty_available ?? 0) + ' ' + (st.stock_unit || st.unit || '')"></b></p>
+                  <div class="pt-1 border-t border-slate-100 text-xs space-y-0.5">
+                    <p class="text-slate-600">Total Stok: <b class="text-slate-900" x-text="st.opname_total_display"></b></p>
+                    <p class="font-bold text-emerald-700">Sisa Stok: <span x-text="st.opname_sisa_display"></span></p>
                   </div>
                 </div>
               </template>
+              <div x-show="sortedWarehouseStock().length === 0" class="col-span-full py-10 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+                Tidak ada data persediaan stok gudang pada filter bulan/tahun yang dipilih.
+              </div>
             </div>
 
             <div x-show="whViewMode === 'table'" class="overflow-x-auto">
@@ -1695,7 +1724,6 @@
                 <thead class="bg-emerald-950 text-white text-xs uppercase">
                   <tr>
                     <th class="px-3 py-2">Foto</th>
-                    <th class="px-3 py-2">ID</th>
                     <th class="px-3 py-2">Kategori</th>
                     <th class="px-3 py-2">
                       <button type="button" @click="whSortOrder = whSortOrder === 'asc' ? 'desc' : 'asc'" class="flex items-center gap-1.5 uppercase hover:text-lime-300">
@@ -1703,7 +1731,9 @@
                         <i class="fa-solid" :class="whSortOrder === 'asc' ? 'fa-arrow-up-a-z' : 'fa-arrow-down-z-a'"></i>
                       </button>
                     </th>
+                    <th class="px-3 py-2">Spek</th>
                     <th class="px-3 py-2">Batch / Info</th>
+                    <th class="px-3 py-2">Total Stok</th>
                     <th class="px-3 py-2">Sisa Stok</th>
                     <th class="px-3 py-2">Aksi</th>
                   </tr>
@@ -1715,28 +1745,133 @@
                         <img x-show="st.photo_url" :src="normalizeDriveImgUrl(st.photo_url)" class="w-10 h-10 rounded-lg object-cover border" />
                         <span x-show="!st.photo_url" class="text-[11px] text-slate-400">-</span>
                       </td>
-                      <td class="px-3 py-2 font-mono text-xs" x-text="st.item_id"></td>
-                      <td class="px-3 py-2 text-xs" x-text="st.category"></td>
-                      <td class="px-3 py-2 font-semibold text-emerald-950" x-text="st.item_name"></td>
                       <td class="px-3 py-2 text-xs">
-						<span x-show="st.category === 'Alat'" x-text="st.bmn_category || '-'"></span>
-						<span x-show="st.category !== 'Alat'" x-text="'Batch: ' + (st.batch_lot || '-') + ' | Exp: ' + (st.expiry_date || '-')"></span>
-						<div x-show="st.category === 'Bahan Kimia' && st.cas_number" class="text-[11px] font-mono text-amber-800 font-semibold" x-text="'CAS: ' + st.cas_number"></div>
-					  </td>
-                      <td class="px-3 py-2 font-bold text-emerald-800">
-                        <span x-show="st.category !== 'Bahan Kimia'" x-text="st.qty_available + ' ' + st.unit"></span>
-                        <div x-show="st.category === 'Bahan Kimia'" class="text-xs space-y-0.5">
-                          <div class="text-slate-700 font-normal">Kuantitas: <b class="text-slate-900" x-text="(st.qty_available ?? 0) + ' ' + (st.qty_unit || 'Botol')"></b></div>
-                          <div class="text-emerald-800 font-normal">Stok: <b class="text-emerald-900" x-text="(st.stock_qty ?? st.qty_available ?? 0) + ' ' + (st.stock_unit || st.unit || '')"></b></div>
-                        </div>
+                        <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold" x-text="st.category"></span>
+                        <div class="font-mono text-[10px] text-slate-400 mt-0.5" x-text="st.item_id"></div>
                       </td>
+                      <td class="px-3 py-2 font-semibold text-emerald-950" x-text="st.item_name"></td>
+                      <td class="px-3 py-2 text-xs text-slate-600" x-text="st.maker_type_spec || '-'"></td>
+                      <td class="px-3 py-2 text-xs">
+                        <span x-show="st.category === 'Alat'" x-text="st.bmn_category || '-'"></span>
+                        <span x-show="st.category !== 'Alat'" x-text="'Batch: ' + (st.batch_lot || '-') + ' | Exp: ' + (st.expiry_date || '-')"></span>
+                        <div x-show="st.category === 'Bahan Kimia' && st.cas_number" class="text-[11px] font-mono text-amber-800 font-semibold" x-text="'CAS: ' + st.cas_number"></div>
+                      </td>
+                      <td class="px-3 py-2 text-xs font-semibold text-slate-800 whitespace-nowrap" x-text="st.opname_total_display"></td>
+                      <td class="px-3 py-2 font-bold text-emerald-800 whitespace-nowrap" x-text="st.opname_sisa_display"></td>
                       <td class="px-3 py-2">
                         <button type="button" @click.stop="openWhDetailModal(st)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100">Detail / Edit</button>
                       </td>
                     </tr>
                   </template>
+                  <tr x-show="sortedWarehouseStock().length === 0">
+                    <td colspan="8" class="px-4 py-8 text-center text-slate-400 text-xs">Tidak ada data persediaan stok gudang pada filter bulan/tahun yang dipilih.</td>
+                  </tr>
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          <!-- MODAL EXPORT STOK OPNAME GUDANG (PDF) -->
+          <div x-show="whStockOpnameModal.open" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+              <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-red-700 bg-red-50 px-2 py-0.5 rounded">Dokumen Stok Opname Gudang</span>
+                  <h3 class="text-lg font-bold text-slate-900 mt-1">Export Laporan Stok Opname (PDF)</h3>
+                </div>
+                <button type="button" @click="whStockOpnameModal.open = false" class="text-slate-400 hover:text-slate-700">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Opsi Periode Laporan *</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button"
+                            @click="whStockOpnameModal.period_type = 'MONTHLY'"
+                            :class="whStockOpnameModal.period_type === 'MONTHLY' ? 'bg-silaras-dark text-white border-emerald-950' : 'bg-white text-slate-700 border-slate-300'"
+                            class="px-3 py-2 rounded-xl border font-bold text-center transition">
+                      Per Bulan
+                    </button>
+                    <button type="button"
+                            @click="whStockOpnameModal.period_type = 'YEARLY'"
+                            :class="whStockOpnameModal.period_type === 'YEARLY' ? 'bg-silaras-dark text-white border-emerald-950' : 'bg-white text-slate-700 border-slate-300'"
+                            class="px-3 py-2 rounded-xl border font-bold text-center transition">
+                      Per Tahun
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div x-show="whStockOpnameModal.period_type === 'MONTHLY'">
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Bulan *</label>
+                    <select x-model="whStockOpnameModal.month" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                      <option value="01">Januari</option>
+                      <option value="02">Februari</option>
+                      <option value="03">Maret</option>
+                      <option value="04">April</option>
+                      <option value="05">Mei</option>
+                      <option value="06">Juni</option>
+                      <option value="07">Juli</option>
+                      <option value="08">Agustus</option>
+                      <option value="09">September</option>
+                      <option value="10">Oktober</option>
+                      <option value="11">November</option>
+                      <option value="12">Desember</option>
+                    </select>
+                  </div>
+                  <div :class="whStockOpnameModal.period_type === 'YEARLY' ? 'sm:col-span-2' : ''">
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Tahun *</label>
+                    <select x-model="whStockOpnameModal.year" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                      <template x-for="yr in getWarehouseAvailableYears()" :key="'op-yr-' + yr">
+                        <option :value="yr" x-text="yr"></option>
+                      </template>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Filter Kategori Barang</label>
+                  <select x-model="whStockOpnameModal.category" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                    <option value="ALL">Semua Kategori (Alat, Bahan, Bahan Kimia)</option>
+                    <option value="Alat">Alat</option>
+                    <option value="Bahan">Bahan</option>
+                    <option value="Bahan Kimia">Bahan Kimia</option>
+                  </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <p class="font-bold text-emerald-950">Pengesahan Dokumen Stok Opname</p>
+                  <div class="grid sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Petugas Gudang</label>
+                      <input type="text" x-model="whStockOpnameModal.officer_name" placeholder="Nama Petugas Gudang" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIP Petugas Gudang</label>
+                      <input type="text" x-model="whStockOpnameModal.officer_nip" placeholder="NIP Petugas Gudang" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Kasubag Umum Faperta</label>
+                      <input type="text" x-model="whStockOpnameModal.kasubag_name" placeholder="Nama Kepala Sub Bagian Umum" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIP Kasubag Umum Faperta</label>
+                      <input type="text" x-model="whStockOpnameModal.kasubag_nip" placeholder="NIP Kasubag Umum" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" @click="whStockOpnameModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">
+                  Batal
+                </button>
+                <button type="button" @click="exportWarehouseStockOpnamePdf()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-download"></i> Unduh PDF Stok Opname
+                </button>
+              </div>
             </div>
           </div>
 
