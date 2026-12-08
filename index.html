@@ -1961,7 +1961,7 @@
                       </td>
                       <td class="px-3 py-2.5 font-extrabold text-emerald-700 whitespace-nowrap" x-text="'+' + row.qty + ' ' + row.unit"></td>
                       <td class="px-3 py-2.5 font-medium text-slate-800" x-text="row.created_by || '-'"></td>
-                      <td class="px-3 py-2.5 text-slate-600" x-text="row.notes || '-'"></td>
+                      <td class="px-3 py-2.5 text-slate-600 whitespace-pre-line text-[11px] leading-relaxed max-w-xs" x-text="row.notes || '-'"></td>
                     </tr>
                   </template>
                   <tr x-show="flattenedWarehouseInLogs().length === 0">
