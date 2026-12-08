@@ -1614,7 +1614,12 @@
                   </div>
                   <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800" x-text="st.category + ' • ' + st.item_id"></span>
                   <h4 class="font-bold text-sm text-slate-900" x-text="st.item_name"></h4>
-                  <p class="text-xs font-bold text-emerald-700">Sisa Gudang: <span x-text="st.qty_available + ' ' + st.unit"></span></p>
+                  <p x-show="st.category !== 'Alat' && st.expiry_date" class="text-[11px] text-slate-500">Exp: <b x-text="st.expiry_date"></b></p>
+                  <p x-show="st.category !== 'Bahan Kimia'" class="text-xs font-bold text-emerald-700">Sisa Gudang: <span x-text="st.qty_available + ' ' + st.unit"></span></p>
+                  <div x-show="st.category === 'Bahan Kimia'" class="text-xs space-y-0.5 pt-1 border-t border-slate-100">
+                    <p class="text-slate-700">Kuantitas: <b class="text-slate-900" x-text="(st.qty_available ?? 0) + ' ' + (st.qty_unit || 'Botol')"></b></p>
+                    <p class="text-emerald-800">Stok: <b class="text-emerald-900" x-text="(st.stock_qty ?? st.qty_available ?? 0) + ' ' + (st.stock_unit || st.unit || '')"></b></p>
+                  </div>
                 </div>
               </template>
             </div>
@@ -1652,7 +1657,13 @@
 						<span x-show="st.category !== 'Alat'" x-text="'Batch: ' + (st.batch_lot || '-') + ' | Exp: ' + (st.expiry_date || '-')"></span>
 						<div x-show="st.category === 'Bahan Kimia' && st.cas_number" class="text-[11px] font-mono text-amber-800 font-semibold" x-text="'CAS: ' + st.cas_number"></div>
 					  </td>
-                      <td class="px-3 py-2 font-bold text-emerald-800" x-text="st.qty_available + ' ' + st.unit"></td>
+                      <td class="px-3 py-2 font-bold text-emerald-800">
+                        <span x-show="st.category !== 'Bahan Kimia'" x-text="st.qty_available + ' ' + st.unit"></span>
+                        <div x-show="st.category === 'Bahan Kimia'" class="text-xs space-y-0.5">
+                          <div class="text-slate-700 font-normal">Kuantitas: <b class="text-slate-900" x-text="(st.qty_available ?? 0) + ' ' + (st.qty_unit || 'Botol')"></b></div>
+                          <div class="text-emerald-800 font-normal">Stok: <b class="text-emerald-900" x-text="(st.stock_qty ?? st.qty_available ?? 0) + ' ' + (st.stock_unit || st.unit || '')"></b></div>
+                        </div>
+                      </td>
                       <td class="px-3 py-2">
                         <button type="button" @click.stop="openWhDetailModal(st)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100">Detail / Edit</button>
                       </td>
@@ -3540,8 +3551,9 @@
                       x-text="(catalogPickerModal.category === 'ALL' && c.category ? c.category + ' • ' : '') + (c.item_id || '')"></span>
                 <p class="font-bold text-xs text-slate-900 leading-snug break-words mt-0.5" x-text="c.item_name"></p>
                 <p x-show="c.maker_type_spec && c.maker_type_spec !== '-'" class="text-[10px] text-slate-500 leading-snug break-words" x-text="c.maker_type_spec"></p>
+                <p x-show="c.expiry_date" class="text-[10px] text-amber-800 font-semibold">Exp: <span x-text="c.expiry_date"></span></p>
                 <p class="text-[11px] mt-0.5" :class="getRemainingPickerQty(c) <= 0 ? 'text-red-600 font-bold' : 'text-emerald-700'">
-                  Tersedia: <b x-text="getRemainingPickerQty(c) + ' ' + c.unit"></b>
+                  Tersedia: <b x-text="getRemainingPickerQty(c) + ' ' + (c.picker_unit || c.unit)"></b>
                   <span x-show="getRemainingPickerQty(c) <= 0">(Stok Habis)</span>
                 </p>
               </div>
