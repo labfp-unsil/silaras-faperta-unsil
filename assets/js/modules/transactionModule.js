@@ -98,17 +98,38 @@ export function createTransactionModule() {
               }
               items = stockList
                 .filter(s => (category === 'ALL' || s.category === category) && Number(s.qty_available) > 0)
-                .map(s => ({ ...s, base_qty_available: Number(s.qty_available || 0), pickQty: 1 }));
+                .map(s => {
+                  const isChem = s.category === 'Bahan Kimia';
+                  const avail = Number(s.qty_available || 0);
+                  const displayUnit = isChem ? (s.qty_unit || 'Botol') : (s.unit || '');
+                  return {
+                    ...s,
+                    base_qty_available: avail,
+                    picker_unit: displayUnit,
+                    pickQty: 1
+                  };
+                });
             } else {
               const res = await this.runGas('apiGetInventory', this.session.token, category, labId);
               items = (res.items || [])
-                .filter(x => x.location_id === labId && Number(x.qty_available) > 0)
-                .map(x => ({
-                  ...x,
-                  inv_id: x.eq_inv_id || x.mat_inv_id || x.chem_inv_id,
-                  base_qty_available: Number(x.qty_available || 0),
-                  pickQty: 1
-                }));
+                .filter(x => {
+                  if (x.location_id !== labId) return false;
+                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
+                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  return avail > 0;
+                })
+                .map(x => {
+                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
+                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  const displayUnit = isChem ? (x.stock_unit || x.unit || 'mL') : (x.unit || '');
+                  return {
+                    ...x,
+                    inv_id: x.eq_inv_id || x.mat_inv_id || x.chem_inv_id,
+                    base_qty_available: avail,
+                    picker_unit: displayUnit,
+                    pickQty: 1
+                  };
+                });
             }
             this.catalogPickerModal = { open: true, category, target, search: '', items };
           } catch (e) {
@@ -130,12 +151,14 @@ export function createTransactionModule() {
     getRemainingPickerQty(c) {
           const base = Number(c?.base_qty_available ?? c?.qty_available ?? 0);
           const list = this.getActivePickerTargetList();
+          const cInvId = c?.eq_inv_id || c?.inv_id;
           const normName = String(c?.item_name || '').trim().toLowerCase();
           const picked = list.reduce((sum, x) => {
-            const sameId = (c?.eq_inv_id && x.eq_inv_id === c.eq_inv_id) ||
-                           (c?.inv_id && x.inv_id === c.inv_id);
-            const sameName = normName && String(x.item_name || '').trim().toLowerCase() === normName;
-            return (sameId || sameName) ? sum + Number(x.qty || x.qty_requested || 0) : sum;
+            const xInvId = x.eq_inv_id || x.inv_id;
+            const isSameRecord = (cInvId && xInvId)
+              ? (cInvId === xInvId)
+              : (normName && String(x.item_name || '').trim().toLowerCase() === normName);
+            return isSameRecord ? sum + Number(x.qty || x.qty_requested || 0) : sum;
           }, 0);
           const rem = base - picked;
           return rem > 0 ? Number(rem.toFixed(4)) : 0;
@@ -180,22 +203,24 @@ export function createTransactionModule() {
           const rawQty = Number(domQty || 1);
           const qty = isEquipment ? Math.round(rawQty) : rawQty;
 
+          const dispUnit = c.picker_unit || c.unit || 'Unit';
           if (qty <= 0 || qty > remainingAvail) {
-            this.showToast('Kuantitas tidak valid atau melebihi sisa stok tersedia (' + remainingAvail + ' ' + (c.unit || 'Unit') + ')', 'error');
+            this.showToast('Kuantitas tidak valid atau melebihi sisa stok tersedia (' + remainingAvail + ' ' + dispUnit + ')', 'error');
             return;
           }
 
           const mergeOrPush = (list, newItem) => {
+            const cInvId = c.eq_inv_id || c.inv_id;
             const normName = String(c.item_name || '').trim().toLowerCase();
-            const existingIdx = list.findIndex(x =>
-              (c.eq_inv_id && x.eq_inv_id === c.eq_inv_id) ||
-              (c.inv_id && x.inv_id === c.inv_id) ||
-              (normName && String(x.item_name || '').trim().toLowerCase() === normName)
-            );
+            const existingIdx = list.findIndex(x => {
+              const xInvId = x.eq_inv_id || x.inv_id;
+              if (cInvId && xInvId) return cInvId === xInvId;
+              return normName && String(x.item_name || '').trim().toLowerCase() === normName;
+            });
             if (existingIdx >= 0) {
               const combined = Number(list[existingIdx].qty || 0) + qty;
               if (combined > baseAvail) {
-                this.showToast('Total kuantitas melebihi stok tersedia (' + baseAvail + ' ' + (c.unit || 'Unit') + ')', 'error');
+                this.showToast('Total kuantitas melebihi stok tersedia (' + baseAvail + ' ' + dispUnit + ')', 'error');
                 return false;
               }
               list[existingIdx].qty = combined;
@@ -213,9 +238,12 @@ export function createTransactionModule() {
               item_id: c.item_id,
               category: c.category,
               item_name: c.item_name,
+              expiry_date: c.expiry_date || '',
               qty,
               max_qty: baseAvail,
-              unit: c.unit
+              unit: c.category === 'Bahan Kimia' ? (c.qty_unit || 'Botol') : (c.unit || ''),
+              qty_unit: c.qty_unit || 'Botol',
+              stock_unit: c.stock_unit || c.unit || 'mL'
             });
           } else if (t === 'loan') {
             ok = mergeOrPush(this.loanForm.items, {
@@ -228,12 +256,14 @@ export function createTransactionModule() {
               unit: c.unit || 'Unit'
             });
           } else if (t === 'usage') {
+            const isChem = this.usageForm.category === 'Bahan Kimia' || c.category === 'Bahan Kimia';
             ok = mergeOrPush(this.usageForm.items, {
               inv_id: c.inv_id,
               item_id: c.item_id,
               item_name: c.item_name,
+              expiry_date: c.expiry_date || '',
               qty,
-              unit: c.unit
+              unit: isChem ? (c.stock_unit || c.unit || 'mL') : (c.unit || '')
             });
           } else if (t === 'booking_eq') {
             ok = mergeOrPush(this.bookingForm.equipment_items, {
@@ -258,9 +288,10 @@ export function createTransactionModule() {
               inv_id: c.inv_id,
               item_id: c.item_id,
               item_name: c.item_name,
+              expiry_date: c.expiry_date || '',
               qty,
               max_qty: baseAvail,
-              unit: c.unit || 'Satuan'
+              unit: c.stock_unit || c.unit || 'mL'
             });
           }
 
