@@ -1482,16 +1482,171 @@ export function createDocGeneratorMixin() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      this.showToast('Dokumen Berita Acara (.doc) berhasil diunduh');
+    },
+
+    async exportWarehouseStockOpnamePdf() {
+      try {
+        const jsPDF = window.jspdf?.jsPDF;
+        if (!jsPDF) {
+          throw new Error('Pustaka jsPDF belum dimuat. Muat ulang halaman dan coba lagi.');
+        }
+
+        const opt = this.whStockOpnameModal || {};
+        const isMonthly = opt.period_type !== 'YEARLY';
+        const monthNames = {
+          '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+          '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+          '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const targetYear = String(opt.year || new Date().getFullYear());
+        const targetMonth = isMonthly ? String(opt.month || '01').padStart(2, '0') : 'ALL';
+
+        const rows = this.buildWarehouseStockOpnameRows({
+          category: opt.category || 'ALL',
+          month: targetMonth,
+          year: targetYear,
+          search: ''
+        });
+
+        if (rows.length === 0) {
+          this.showToast('Tidak ada data stok gudang pada periode yang dipilih untuk diekspor.', 'error');
+          return;
+        }
+
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 14;
+
+        // Kop Surat Resmi Universitas Siliwangi - Fakultas Pertanian
+        const logoUrl = await this.getUnsilLogoDataUrl();
+        if (logoUrl) {
+          try {
+            doc.addImage(logoUrl, 'PNG', marginX, 11, 20, 20);
+          } catch (_) {}
+        }
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', pageWidth / 2 + 8, 15, { align: 'center' });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.text('UNIVERSITAS SILIWANGI', pageWidth / 2 + 8, 20.5, { align: 'center' });
+        doc.setFontSize(11);
+        doc.text('FAKULTAS PERTANIAN', pageWidth / 2 + 8, 25.5, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text('Jalan Siliwangi Nomor 24 Kotak Pos 164 Tasikmalaya 46115 | Laman: faperta.unsil.ac.id', pageWidth / 2 + 8, 30, { align: 'center' });
+
+        doc.setLineWidth(0.7);
+        doc.line(marginX, 33.5, pageWidth - marginX, 33.5);
+        doc.setLineWidth(0.2);
+        doc.line(marginX, 34.5, pageWidth - marginX, 34.5);
+
+        // Judul Laporan Stok Opname
+        const periodLabel = isMonthly
+          ? `Bulan ${monthNames[targetMonth] || targetMonth} Tahun ${targetYear}`
+          : `Tahun ${targetYear}`;
+        const catLabel = opt.category && opt.category !== 'ALL' ? opt.category : 'Semua Kategori (Alat, Bahan, Bahan Kimia)';
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11.5);
+        doc.text('LAPORAN STOK OPNAME PERSEDIAAN GUDANG', pageWidth / 2, 42, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text(`Periode Laporan : ${periodLabel}`, marginX, 49);
+        doc.text(`Kategori Barang : ${catLabel}`, marginX, 54);
+        doc.text(`Lokasi Gudang   : Gudang Utama Fakultas Pertanian`, marginX, 59);
+
+        // Tabel Stok Opname (Kategori, Nama Barang, Spek, Total Stok, Sisa Stok)
+        const tableBody = rows.map((r, idx) => [
+          idx + 1,
+          r.category || '-',
+          r.item_name || '-',
+          r.maker_type_spec || '-',
+          r.opname_total_display || '0',
+          r.opname_sisa_display || '0'
+        ]);
+
+        doc.autoTable({
+          startY: 63,
+          margin: { left: marginX, right: marginX },
+          head: [['No', 'Kategori', 'Nama Barang', 'Spek', 'Total Stok', 'Sisa Stok']],
+          body: tableBody,
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8.5,
+            cellPadding: 2.5,
+            textColor: [15, 23, 42],
+            lineColor: [148, 163, 184],
+            lineWidth: 0.2
+          },
+          headStyles: {
+            fillColor: [6, 78, 59],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center'
+          },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            1: { cellWidth: 24 },
+            2: { cellWidth: 46 },
+            3: { cellWidth: 42 },
+            4: { halign: 'center', cellWidth: 30 },
+            5: { halign: 'center', cellWidth: 30 }
+          }
+        });
+
+        // Blok Tanda Tangan: Diketahui Kasubag Umum Faperta (Kiri) & Petugas Gudang (Kanan)
+        let signY = (doc.lastAutoTable?.finalY || 120) + 12;
+        if (signY + 42 > pageHeight - 12) {
+          doc.addPage();
+          signY = 20;
+        }
+
+        const now = new Date();
+        const printDateStr = `${now.getDate()} ${monthNames[String(now.getMonth() + 1).padStart(2, '0')]} ${now.getFullYear()}`;
+        const leftX = marginX + 6;
+        const rightX = pageWidth / 2 + 16;
+
+        const kasubagName = String(opt.kasubag_name || '').trim() || '......................................................';
+        const kasubagNip = String(opt.kasubag_nip || '').trim() || '............................................';
+        const officerName = String(opt.officer_name || this.session?.full_name || '').trim() || '......................................................';
+        const officerNip = String(opt.officer_nip || '').trim() || '............................................';
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text('Mengetahui,', leftX, signY);
+        doc.text('Kepala Sub Bagian Umum', leftX, signY + 5);
+        doc.text('Fakultas Pertanian Universitas Siliwangi,', leftX, signY + 10);
+
+        doc.text(`Tasikmalaya, ${printDateStr}`, rightX, signY);
+        doc.text('Petugas Gudang,', rightX, signY + 5);
+
+        doc.setFont('helvetica', 'bold');
+        doc.text(kasubagName, leftX, signY + 32);
+        doc.text(officerName, rightX, signY + 32);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${kasubagNip}`, leftX, signY + 37);
+        doc.text(`NIP. ${officerNip}`, rightX, signY + 37);
+
+        const suffix = isMonthly ? `${targetYear}_${targetMonth}` : `TAHUN_${targetYear}`;
+        doc.save(`Stok_Opname_Gudang_Faperta_${suffix}.pdf`);
+        this.whStockOpnameModal.open = false;
+        this.showToast('File PDF Stok Opname Gudang berhasil diunduh.');
+      } catch (e) {
+        this.showToast(e.message || 'Gagal mengekspor PDF Stok Opname', 'error');
+      }
     },
 
     async exportExcel(type) {
       try {
-        const res = await this.runGas('apiExportReportExcel', this.session.token, type, this.session.active_lab_id);
-        const link = document.createElement('a');
-        link.href = 'data:' + res.mimeType + ';base64,' + res.base64;
-        link.download = res.filename;
-        link.click();
+        const res = await this.runGas('apiExportData', this.session.token, type);
+        this.downloadBase64File(res.base64, res.filename, res.mimeType);
+        this.showToast('File Excel berhasil diekspor');
       } catch (e) { this.showToast(e.message, 'error'); }
     }
   };
