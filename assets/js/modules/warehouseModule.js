@@ -222,10 +222,20 @@ export function createWarehouseModule() {
         }
         this.whEditModal.open = false;
         this.showToast(res.message || 'Detail barang gudang berhasil diperbarui');
-        await this.loadWarehouse();
-        // Segarkan juga cache inventaris agar menu Inventaris Bahan/Kimia/Alat ikut ter-update
+
+        await Promise.all([
+          this.loadWarehouse(),
+          this.runGasSilent('apiGetMasterItems', this.session.token)
+            .then(mRes => { this.masterItemsList = mRes?.items || []; })
+            .catch(() => {})
+        ]);
+
+        // Segarkan juga cache inventaris & katalog publik agar seluruh menu ikut ter-update
         if (typeof this.loadWorkspaceBundle === 'function') {
           await this.loadWorkspaceBundle(true);
+        }
+        if (typeof this.loadPublicHome === 'function') {
+          this.loadPublicHome();
         }
       } catch (e) {
         this.showToast(e.message, 'error');
@@ -277,16 +287,18 @@ export function createWarehouseModule() {
 		},
 
     selectWhInSuggestion(s) {
-          this.whInForm.item_id = s.item_id;
-          this.whInForm.item_name = s.item_name;
-          this.whInForm.maker_type_spec = s.maker_type_spec;
-          this.whInForm.unit = s.unit;
+          this.whInForm.item_id = s.item_id || '';
+          this.whInForm.item_name = s.item_name || '';
+          this.whInForm.maker_type_spec = s.maker_type_spec || '';
+          this.whInForm.unit = s.unit || '';
           this.whInForm.qty_unit = s.qty_unit || 'Botol';
           this.whInForm.stock_unit = s.stock_unit || s.unit || 'mL';
-          this.whInForm.cas_number = s.cas_number;
-          this.whInForm.grade = s.grade;
-          this.whInForm.ghs_symbol = s.ghs_symbol;
-          this.whInForm.photo_url = s.photo_url;
+          this.whInForm.cas_number = s.cas_number || '';
+          this.whInForm.grade = s.grade || s.model || '';
+          this.whInForm.ghs_symbol = s.ghs_symbol || s.hazard_class || '';
+          if (s.acquisition_year) this.whInForm.acquisition_year = s.acquisition_year;
+          if (s.bmn_category) this.whInForm.bmn_category = s.bmn_category;
+          this.whInForm.photo_url = s.photo_url || '';
           this.whInSuggestions = [];
         },
 
@@ -305,7 +317,13 @@ export function createWarehouseModule() {
             }
             this.showToast(res.message);
             this.resetWhInForm(true);
-            await this.loadWarehouse();
+
+            await Promise.all([
+              this.loadWarehouse(),
+              this.runGasSilent('apiGetMasterItems', this.session.token)
+                .then(mRes => { this.masterItemsList = mRes?.items || []; })
+                .catch(() => {})
+            ]);
           } catch (e) {
             this.showToast(e.message, 'error');
           }
