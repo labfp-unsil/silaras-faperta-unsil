@@ -1336,10 +1336,21 @@
                         <span class="text-slate-700">Total: <b x-text="Number(row.qty_available || 0) + Number(row.qty_verifying || 0) + Number(row.qty_borrowed || 0)"></b></span>
                       </div>
                     </template>
-                    <template x-if="currentInvCategory() !== 'Alat'">
+                    <template x-if="currentInvCategory() === 'Bahan'">
                       <div class="flex items-center justify-between">
                         <span class="font-bold text-emerald-800">Stok: <span x-text="row.qty_available + ' ' + row.unit"></span></span>
                         <span x-show="row.expiry_status?.code !== 'NONE'" class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                              :class="row.expiry_status?.code === 'EXPIRED' ? 'bg-red-100 text-red-700' : (row.expiry_status?.code === 'WARNING_H30' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700')"
+                              x-text="row.expiry_date"></span>
+                      </div>
+                    </template>
+                    <template x-if="currentInvCategory() === 'Bahan Kimia'">
+                      <div class="flex items-end justify-between gap-2">
+                        <div class="space-y-0.5 text-[11px]">
+                          <div class="text-slate-700">Kuantitas: <b class="text-slate-900" x-text="(row.qty_available ?? 0) + ' ' + (row.qty_unit || 'Botol')"></b></div>
+                          <div class="font-bold text-emerald-800">Stok: <span x-text="(row.stock_qty ?? row.qty_available ?? 0) + ' ' + (row.stock_unit || row.unit || '')"></span></div>
+                        </div>
+                        <span x-show="row.expiry_status?.code !== 'NONE'" class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
                               :class="row.expiry_status?.code === 'EXPIRED' ? 'bg-red-100 text-red-700' : (row.expiry_status?.code === 'WARNING_H30' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700')"
                               x-text="row.expiry_date"></span>
                       </div>
