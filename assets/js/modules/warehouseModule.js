@@ -12,7 +12,7 @@ export function createWarehouseModule() {
 
     whLogSearch: '',
 
-    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', stock_qty: '', photo_base64: '', photo_url: '' },
+    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', qty_unit: 'Botol', stock_qty: '', stock_unit: '', photo_base64: '', photo_url: '' },
 
     whInSuggestions: [],
 
@@ -115,6 +115,9 @@ export function createWarehouseModule() {
             grade: '',
             ghs_symbol: '',
             qty: '',
+            qty_unit: 'Botol',
+            stock_qty: '',
+            stock_unit: '',
             photo_base64: '',
             photo_url: ''
           };
@@ -148,7 +151,9 @@ export function createWarehouseModule() {
           grade: item.grade || '',
           ghs_symbol: item.ghs_symbol || '',
           qty_available: Number(item.qty_available || 0),
+          qty_unit: item.qty_unit || 'Botol',
           stock_qty: Number(item.stock_qty ?? item.qty_available ?? 0),
+          stock_unit: item.stock_unit || item.unit || 'mL',
           photo_url: item.photo_url || '',
           photo_base64: ''
         }
@@ -235,6 +240,8 @@ export function createWarehouseModule() {
           this.whInForm.item_name = s.item_name;
           this.whInForm.maker_type_spec = s.maker_type_spec;
           this.whInForm.unit = s.unit;
+          this.whInForm.qty_unit = s.qty_unit || 'Botol';
+          this.whInForm.stock_unit = s.stock_unit || s.unit || 'mL';
           this.whInForm.cas_number = s.cas_number;
           this.whInForm.grade = s.grade;
           this.whInForm.ghs_symbol = s.ghs_symbol;
