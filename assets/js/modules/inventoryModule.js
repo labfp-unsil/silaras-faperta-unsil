@@ -281,12 +281,33 @@ export function createInventoryModule() {
           }
         },
 
+    isWarehouseLocation(itemOrLocId) {
+          if (!itemOrLocId) return false;
+          const locId = typeof itemOrLocId === 'string'
+            ? itemOrLocId
+            : (itemOrLocId.location_id || itemOrLocId.lab_id || '');
+          const locName = typeof itemOrLocId === 'object'
+            ? (itemOrLocId.location_name || itemOrLocId.lab_name || '')
+            : '';
+          const normId = String(locId).trim().toUpperCase();
+          const normName = String(locName).trim().toLowerCase();
+          return normId === 'GUDANG' || normId.startsWith('GUDANG-') || normName.includes('gudang');
+        },
+
     openInvDetailModal(row) {
+          if (row && this.isWarehouseLocation(row) && row.is_public_catalog !== false) {
+            row.is_public_catalog = false;
+          }
           this.invDetailModal = { open: true, item: row };
         },
 
     async toggleEquipmentPublic(item, isPublic) {
           if (!item || !item.item_id) return;
+          if (this.isWarehouseLocation(item)) {
+            item.is_public_catalog = false;
+            this.showToast('Peralatan di lokasi gudang otomatis tidak ditampilkan di publik.', 'error');
+            return;
+          }
           const prevVal = item.is_public_catalog !== false;
           item.is_public_catalog = !!isPublic;
           try {
