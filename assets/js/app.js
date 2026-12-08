@@ -133,9 +133,12 @@ Alpine.data('silarasApp', () => ({
                 auth: { persistSession: false, autoRefreshToken: false }
               });
               const watchTables = [
+                'master_items',
                 'inv_equipment',
                 'inv_materials',
                 'inv_chemicals',
+                'warehouse_transactions',
+                'warehouse_transaction_items',
                 'equipment_loans',
                 'equipment_loan_items',
                 'room_bookings',
@@ -201,6 +204,8 @@ Alpine.data('silarasApp', () => ({
               }
             } else if (menu === 'alat_rusak') {
               await this.loadDamagedEquipment(true);
+            } else if (menu === 'gudang' && typeof this.loadWarehouse === 'function') {
+              await this.loadWarehouse();
             }
           } catch (_) {
             // Abaikan error jaringan sementara pada sinkronisasi latar belakang
