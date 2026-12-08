@@ -397,20 +397,22 @@ export function createInventoryModule() {
         },
 
     selectInvFormSuggestion(m) {
-		  this.invFormModal.data.item_id = m.item_id;
-		  this.invFormModal.data.item_name = m.item_name;
-		  if (m.maker_type_spec) this.invFormModal.data.maker_type_spec = m.maker_type_spec;
-		  if (m.unit) this.invFormModal.data.unit = m.unit;
-		  this.invFormModal.data.qty_unit = m.qty_unit || 'Botol';
-		  this.invFormModal.data.stock_unit = m.stock_unit || m.unit || 'mL';
-		  if (m.cas_number) this.invFormModal.data.cas_number = m.cas_number;
-		  if (m.grade) this.invFormModal.data.grade = m.grade;
-		  if (m.ghs_symbol) this.invFormModal.data.ghs_symbol = m.ghs_symbol;
-		  if (m.photo_url && !this.invFormModal.data.photo_base64) {
-			this.invFormModal.data.photo_url = m.photo_url;
-		  }
-		  this.invFormSuggestions = [];
-		},
+      this.invFormModal.data.item_id = m.item_id || '';
+      this.invFormModal.data.item_name = m.item_name || '';
+      this.invFormModal.data.maker_type_spec = m.maker_type_spec || '';
+      this.invFormModal.data.unit = m.unit || '';
+      this.invFormModal.data.qty_unit = m.qty_unit || 'Botol';
+      this.invFormModal.data.stock_unit = m.stock_unit || m.unit || 'mL';
+      this.invFormModal.data.cas_number = m.cas_number || '';
+      this.invFormModal.data.grade = m.grade || m.model || '';
+      this.invFormModal.data.ghs_symbol = m.ghs_symbol || m.hazard_class || '';
+      if (m.acquisition_year) this.invFormModal.data.acquisition_year = m.acquisition_year;
+      if (m.bmn_category) this.invFormModal.data.bmn_category = m.bmn_category;
+      if (!this.invFormModal.data.photo_base64) {
+        this.invFormModal.data.photo_url = m.photo_url || '';
+      }
+      this.invFormSuggestions = [];
+    },
 
     async submitInventoryForm() {
           try {
@@ -426,16 +428,30 @@ export function createInventoryModule() {
             }
             const res = await this.runGas('apiSaveInventoryItem', this.session.token, cat, d);
             this.recordInputHistory(d.maker_type_spec, d.unit);
+            if (cat === 'Bahan Kimia') {
+              this.recordInputHistory('', d.qty_unit);
+            }
             this.invFormModal.open = false;
             this.invFormSuggestions = [];
             this.showToast(res.message);
-            await this.loadInventory();
+
+            // Segarkan inventaris aktif, masterItemsList, cache gudang, dan katalog publik
+            const refreshTasks = [
+              this.loadInventory(),
+              this.runGasSilent('apiGetMasterItems', this.session.token)
+                .then(mRes => { this.masterItemsList = mRes?.items || []; })
+                .catch(() => {})
+            ];
             if (cat === 'Alat') {
-              await this.loadDamagedEquipment(true);
+              refreshTasks.push(this.loadDamagedEquipment(true));
             }
-            this.runGasSilent('apiGetMasterItems', this.session.token)
-              .then(mRes => { this.masterItemsList = mRes.items || []; })
-              .catch(() => {});
+            if ((this.warehouseData?.stock || []).length > 0 && typeof this.loadWarehouse === 'function') {
+              refreshTasks.push(this.loadWarehouse());
+            }
+            await Promise.all(refreshTasks);
+            if (typeof this.loadPublicHome === 'function') {
+              this.loadPublicHome();
+            }
           } catch (e) {
             this.showToast(e.message, 'error');
           }
@@ -567,9 +583,23 @@ export function createInventoryModule() {
             const d = this.masterFormModal.data;
             const res = await this.runGas('apiSaveMasterItem', this.session.token, d);
             this.recordInputHistory(d.maker_type_spec, d.unit);
+            if (d.category === 'Bahan Kimia') {
+              this.recordInputHistory('', d.qty_unit);
+            }
             this.masterFormModal.open = false;
             this.showToast(res.message || 'Master barang berhasil disimpan');
+
+            // Segarkan Master Data sekaligus seluruh cache Inventaris, Gudang & Katalog Publik
             await this.loadMasterItems();
+            if (typeof this.loadWorkspaceBundle === 'function') {
+              await this.loadWorkspaceBundle(true);
+            }
+            if ((this.warehouseData?.stock || []).length > 0 && typeof this.loadWarehouse === 'function') {
+              await this.loadWarehouse();
+            }
+            if (typeof this.loadPublicHome === 'function') {
+              this.loadPublicHome();
+            }
           } catch (e) {
             this.showToast(e.message, 'error');
           }
