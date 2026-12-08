@@ -6,11 +6,29 @@ export function createWarehouseModule() {
 
     whViewMode: 'grid',
 
+    whCategoryFilter: 'ALL',
+
+    whMonthFilter: 'ALL',
+
+    whYearFilter: 'ALL',
+
     whStockSearch: '',
 
     whSortOrder: 'asc',
 
     whLogSearch: '',
+
+    whStockOpnameModal: {
+      open: false,
+      period_type: 'MONTHLY',
+      month: String(new Date().getMonth() + 1).padStart(2, '0'),
+      year: String(new Date().getFullYear()),
+      category: 'ALL',
+      officer_name: '',
+      officer_nip: '',
+      kasubag_name: '',
+      kasubag_nip: ''
+    },
 
     whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', qty_unit: 'Botol', stock_qty: '', stock_unit: '', photo_base64: '', photo_url: '' },
 
@@ -41,19 +59,159 @@ export function createWarehouseModule() {
       }
     },
 
+    getWarehouseAvailableYears() {
+      const years = new Set([String(new Date().getFullYear())]);
+      (this.warehouseData?.transactions || []).forEach(t => {
+        const y = String(t.trx_date || '').slice(0, 4);
+        if (/^\d{4}$/.test(y)) years.add(y);
+      });
+      (this.warehouseData?.stock || []).forEach(st => {
+        const y = String(st.entry_date || st.updated_at || '').slice(0, 4);
+        if (/^\d{4}$/.test(y)) years.add(y);
+      });
+      return Array.from(years).sort((a, b) => b.localeCompare(a));
+    },
+
+    openWhStockOpnameModal() {
+      const now = new Date();
+      const activeMonth = this.whMonthFilter && this.whMonthFilter !== 'ALL'
+        ? this.whMonthFilter
+        : String(now.getMonth() + 1).padStart(2, '0');
+      const activeYear = this.whYearFilter && this.whYearFilter !== 'ALL'
+        ? this.whYearFilter
+        : String(now.getFullYear());
+
+      this.whStockOpnameModal = {
+        open: true,
+        period_type: 'MONTHLY',
+        month: activeMonth,
+        year: activeYear,
+        category: this.whCategoryFilter || 'ALL',
+        officer_name: this.session?.full_name || '',
+        officer_nip: this.session?.nim_nip && this.session.nim_nip !== '-' ? this.session.nim_nip : '',
+        kasubag_name: this.whStockOpnameModal?.kasubag_name || '',
+        kasubag_nip: this.whStockOpnameModal?.kasubag_nip || ''
+      };
+    },
+
+    buildWarehouseStockOpnameRows({ category = 'ALL', month = 'ALL', year = 'ALL', search = '' } = {}) {
+      const q = String(search || '').toLowerCase().trim();
+      const trxs = this.warehouseData?.transactions || [];
+
+      const inByKey = new Map();
+      const outByKey = new Map();
+      const inByItem = new Map();
+      const outByItem = new Map();
+
+      const matchPeriod = (dateStr) => {
+        const d = String(dateStr || '').slice(0, 10);
+        if (!d) return month === 'ALL' && year === 'ALL';
+        const y = d.slice(0, 4);
+        const m = d.slice(5, 7);
+        if (year !== 'ALL' && y !== year) return false;
+        if (month !== 'ALL' && m !== month) return false;
+        return true;
+      };
+
+      const isUpToPeriodEnd = (dateStr) => {
+        if (month === 'ALL' && year === 'ALL') return true;
+        const d = String(dateStr || '').slice(0, 10);
+        if (!d) return true;
+        const limitPrefix = month !== 'ALL'
+          ? `${year === 'ALL' ? String(new Date().getFullYear()) : year}-${month}`
+          : `${year}-12`;
+        return d.slice(0, 7) <= limitPrefix;
+      };
+
+      trxs.forEach(t => {
+        const d = String(t.trx_date || '').slice(0, 10);
+        const inSelectedPeriod = matchPeriod(d);
+        const upToEnd = isUpToPeriodEnd(d);
+        (t.items || []).forEach(it => {
+          const itemId = String(it.item_id || '').trim();
+          const batch = String(it.batch_lot || '').trim();
+          const key = `${itemId}::${batch}`;
+          const qty = Number(it.qty || 0);
+
+          if (t.trx_type === 'IN') {
+            if (inSelectedPeriod) {
+              inByKey.set(key, (inByKey.get(key) || 0) + qty);
+              inByItem.set(itemId, (inByItem.get(itemId) || 0) + qty);
+            }
+          } else if (t.trx_type === 'OUT') {
+            if (upToEnd) {
+              outByKey.set(key, (outByKey.get(key) || 0) + qty);
+              outByItem.set(itemId, (outByItem.get(itemId) || 0) + qty);
+            }
+          }
+        });
+      });
+
+      const enriched = (this.warehouseData?.stock || []).filter(st => {
+        if (category && category !== 'ALL' && st.category !== category) return false;
+
+        if (month !== 'ALL' || year !== 'ALL') {
+          const entryDate = String(st.entry_date || st.updated_at || '').slice(0, 10);
+          const itemId = String(st.item_id || '').trim();
+          const key = `${itemId}::${String(st.batch_lot || '').trim()}`;
+          const hasPeriodTrx = (inByKey.get(key) || inByItem.get(itemId) || 0) > 0;
+          if (!matchPeriod(entryDate) && !hasPeriodTrx) return false;
+        }
+
+        if (!q) return true;
+        return (
+          (st.item_name || '').toLowerCase().includes(q) ||
+          (st.item_id || '').toLowerCase().includes(q) ||
+          (st.category || '').toLowerCase().includes(q) ||
+          (st.maker_type_spec || '').toLowerCase().includes(q) ||
+          (st.cas_number || '').toLowerCase().includes(q)
+        );
+      }).map(st => {
+        const itemId = String(st.item_id || '').trim();
+        const key = `${itemId}::${String(st.batch_lot || '').trim()}`;
+        const isChem = st.category === 'Bahan Kimia';
+        const unitLabel = isChem ? (st.qty_unit || 'Botol') : (st.unit || 'Unit');
+
+        const currentAvail = Number(st.qty_available ?? 0);
+        const periodIn = inByKey.has(key) ? inByKey.get(key) : (inByItem.get(itemId) || 0);
+        const totalOut = outByKey.has(key) ? outByKey.get(key) : (outByItem.get(itemId) || 0);
+
+        const totalNum = (month === 'ALL' && year === 'ALL')
+          ? Math.max(Number(st.qty_total ?? st.qty_initial ?? 0), currentAvail + totalOut, periodIn)
+          : (periodIn > 0 ? periodIn : Number(st.qty_total ?? st.qty_initial ?? currentAvail));
+
+        const sisaNum = (month === 'ALL' && year === 'ALL')
+          ? currentAvail
+          : Math.max(0, totalNum - totalOut);
+
+        const totalDisplay = isChem && st.stock_qty !== undefined
+          ? `${totalNum} ${unitLabel} (${Number(st.stock_qty || 0)} ${st.stock_unit || st.unit || ''})`
+          : `${totalNum} ${unitLabel}`;
+
+        const sisaDisplay = isChem && st.stock_qty !== undefined
+          ? `${sisaNum} ${unitLabel} (${Number(st.stock_qty || 0)} ${st.stock_unit || st.unit || ''})`
+          : `${sisaNum} ${unitLabel}`;
+
+        return {
+          ...st,
+          opname_total_num: totalNum,
+          opname_sisa_num: sisaNum,
+          opname_total_display: totalDisplay,
+          opname_sisa_display: sisaDisplay
+        };
+      });
+
+      return this.sortByItemName(enriched, this.whSortOrder);
+    },
+
     sortedWarehouseStock() {
-          const q = (this.whStockSearch || '').toLowerCase().trim();
-          const filtered = (this.warehouseData.stock || []).filter(st => {
-            if (!q) return true;
-            return (
-              (st.item_name || '').toLowerCase().includes(q) ||
-              (st.item_id || '').toLowerCase().includes(q) ||
-              (st.category || '').toLowerCase().includes(q) ||
-              (st.maker_type_spec || '').toLowerCase().includes(q)
-            );
-          });
-          return this.sortByItemName(filtered, this.whSortOrder);
-        },
+      return this.buildWarehouseStockOpnameRows({
+        category: this.whCategoryFilter,
+        month: this.whMonthFilter,
+        year: this.whYearFilter,
+        search: this.whStockSearch
+      });
+    },
 
     flattenedWarehouseInLogs() {
           const q = (this.whLogSearch || '').toLowerCase().trim();
