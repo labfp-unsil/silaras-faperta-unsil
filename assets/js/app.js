@@ -98,6 +98,63 @@ Alpine.data('silarasApp', () => ({
   realtimeDebounceTimer: null,
 
   realtimeSyncInFlight: false,
+  
+  tablePagination: {},
+
+  getTablePagState(key) {
+    if (!this.tablePagination[key]) {
+      this.tablePagination[key] = { page: 1, perPage: 20 };
+    }
+    return this.tablePagination[key];
+  },
+
+  paginateTable(key, list) {
+    const arr = Array.isArray(list) ? list : [];
+    const st = this.getTablePagState(key);
+    const totalPages = Math.max(1, Math.ceil(arr.length / st.perPage));
+    if (st.page > totalPages) {
+      st.page = totalPages;
+    }
+    if (st.page < 1) {
+      st.page = 1;
+    }
+    const start = (st.page - 1) * st.perPage;
+    return arr.slice(start, start + st.perPage);
+  },
+
+  setTablePerPage(key, newPerPage) {
+    const st = this.getTablePagState(key);
+    const parsed = Number(newPerPage);
+    st.perPage = [20, 60, 100].includes(parsed) ? parsed : 20;
+    st.page = 1;
+  },
+
+  getTableTotalPages(key, totalItems) {
+    const st = this.getTablePagState(key);
+    return Math.max(1, Math.ceil((Number(totalItems) || 0) / st.perPage));
+  },
+
+  goToTablePage(key, targetPage, totalItems) {
+    const st = this.getTablePagState(key);
+    const totalPages = this.getTableTotalPages(key, totalItems);
+    st.page = Math.min(Math.max(1, Number(targetPage) || 1), totalPages);
+  },
+
+  getTablePageNumbers(key, totalItems) {
+    const st = this.getTablePagState(key);
+    const total = this.getTableTotalPages(key, totalItems);
+    const current = st.page;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 4) {
+      return [1, 2, 3, 4, 5, '...', total];
+    }
+    if (current >= total - 3) {
+      return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+    }
+    return [1, '...', current - 1, current, current + 1, '...', total];
+  },
 
   initApp() {
           this.initPermissionMatrix(null);
