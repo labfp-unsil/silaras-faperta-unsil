@@ -85,6 +85,8 @@ export function createWarehouseModule() {
               if (it.batch_lot && it.batch_lot !== '-') detailParts.push('Batch: ' + it.batch_lot);
               if (it.expiry_date) detailParts.push('Exp: ' + it.expiry_date);
               if (it.cas_number) detailParts.push('CAS: ' + it.cas_number);
+              if (it.grade) detailParts.push('Grade: ' + it.grade);
+              if (it.ghs_symbol) detailParts.push('GHS: ' + it.ghs_symbol);
               if (it.acquisition_year) detailParts.push('Thn: ' + it.acquisition_year);
               if (it.bmn_category) detailParts.push(it.bmn_category);
               const row = {
@@ -101,7 +103,7 @@ export function createWarehouseModule() {
                 created_by: t.created_by || '-',
                 notes: t.notes || '-'
               };
-              if (!q || `${row.trx_id} ${row.item_id} ${row.item_name} ${row.category} ${row.created_by} ${row.notes}`.toLowerCase().includes(q)) {
+              if (!q || `${row.trx_id} ${row.item_id} ${row.item_name} ${row.category} ${row.maker_type_spec} ${row.detail_info} ${row.created_by} ${row.notes}`.toLowerCase().includes(q)) {
                 rows.push(row);
               }
             });
@@ -153,6 +155,15 @@ export function createWarehouseModule() {
     openWhEditModal(item) {
       this.whDetailModal.open = false;
       const cat = item.category || 'Bahan';
+      const itemBatch = item.batch_lot === '-' ? '' : String(item.batch_lot || '').trim();
+
+      // Ambil tanggal masuk asli dari Log Barang Masuk (IN) agar tidak tertimpa tanggal hari ini
+      const matchedInLog = (this.flattenedWarehouseInLogs() || []).find(
+        (log) => log.item_id === item.item_id && (!itemBatch || (log.detail_info || '').includes(itemBatch))
+      ) || (this.flattenedWarehouseInLogs() || []).find((log) => log.item_id === item.item_id);
+
+      const resolvedTrxDate = item.entry_date || matchedInLog?.trx_date || new Date().toISOString().slice(0, 10);
+
       this.whEditModal = {
         open: true,
         data: {
@@ -163,11 +174,11 @@ export function createWarehouseModule() {
           item_id: item.item_id,
           old_category: cat, // WAJIB ADA agar tidak dianggap pindah kategori
           category: cat,
-          trx_date: item.entry_date || new Date().toISOString().slice(0, 10),
+          trx_date: resolvedTrxDate,
           item_name: item.item_name || '',
           maker_type_spec: item.maker_type_spec || '',
           unit: item.unit || '',
-          batch_lot: item.batch_lot === '-' ? '' : (item.batch_lot || ''),
+          batch_lot: itemBatch,
           expiry_date: item.expiry_date || '',
           cas_number: item.cas_number || '',
           grade: item.grade || '',
