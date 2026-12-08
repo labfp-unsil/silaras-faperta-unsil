@@ -203,10 +203,10 @@ Alpine.data('silarasApp', () => ({
                 this.inventoryList = res.items || [];
               }
             } else if (menu === 'alat_rusak') {
-              await this.loadDamagedEquipment(true);
-            } else if (menu === 'gudang' && typeof this.loadWarehouse === 'function') {
-              await this.loadWarehouse();
-            }
+			  await this.loadDamagedEquipment(true, true);
+			} else if (menu === 'gudang' && typeof this.loadWarehouse === 'function') {
+			  this.loadWarehouse(true);
+			}
           } catch (_) {
             // Abaikan error jaringan sementara pada sinkronisasi latar belakang
           } finally {
