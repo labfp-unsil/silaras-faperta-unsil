@@ -3586,69 +3586,78 @@
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
-          <h3 class="font-bold text-base text-emerald-950" x-text="labModal.is_edit ? 'Edit Master Lokasi Laboratorium' : 'Tambah Laboratorium Baru'"></h3>
+          <h3 class="font-bold text-base text-emerald-950" x-text="labModal.is_edit ? 'Edit Master Lokasi' : 'Tambah Lokasi Baru'"></h3>
           <p x-show="labModal.is_edit" class="text-[11px] font-mono text-slate-500 mt-0.5" x-text="'ID Lokasi: ' + labModal.data.lab_id"></p>
         </div>
         <button type="button" @click="labModal.open = false" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <form @submit.prevent="submitLabModal()" class="space-y-3.5 text-xs">
-        <div>
-        <label class="block font-bold text-slate-700 mb-1">Nama Laboratorium / Lokasi *</label>
-        <input type="text" x-model="labModal.data.lab_name" required placeholder="Contoh: Laboratorium Ilmu Tanah"
-               class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
-        <p x-show="labModal.mode === 'edit'" class="text-[11px] text-emerald-700 mt-1">
-          <i class="fa-solid fa-circle-info mr-1"></i>Perubahan nama otomatis menyesuaikan seluruh data inventaris &amp; transaksi pada ID lokasi ini.
-        </p>
-      </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Posisi Lab (Gedung / Lantai / Lokasi Fisik) *</label>
-          <input type="text" x-model="labModal.data.lab_position" required placeholder="Contoh: Gedung Laboratorium Lt. 2" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Keterangan / Deskripsi Informasi Umum Laboratorium *</label>
-          <textarea rows="3" x-model="labModal.data.description" required placeholder="Deskripsi fasilitas praktikum dan penelitian laboratorium..." class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700"></textarea>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Jabatan Pejabat Penyetuju Dokumen *</label>
-          <select x-model="labModal.data.approver_role" @change="onLabApproverRoleChange()" required class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-emerald-700">
-            <option value="Kepala Laboratorium">Kepala Laboratorium</option>
-            <option value="Wakil Dekan Bidang Akademik">Wakil Dekan Bidang Akademik</option>
-          </select>
-          <p class="text-[11px] text-slate-500 mt-1">Pilih Wakil Dekan Bidang Akademik apabila posisi Kepala Laboratorium sedang kosong.</p>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1" x-text="'Nama ' + (labModal.data.approver_role || 'Kepala Laboratorium') + ' *'"></label>
-          <input type="text"
-                 x-model="labModal.data.pic_name"
-                 @input="labModal.data.approver_role === 'Wakil Dekan Bidang Akademik' ? (labModal.pic_name_wd = labModal.data.pic_name) : (labModal.pic_name_kalab = labModal.data.pic_name)"
-                 required
-                 :placeholder="labModal.data.approver_role === 'Wakil Dekan Bidang Akademik' ? 'Nama lengkap Wakil Dekan Bidang Akademik beserta gelar' : 'Nama lengkap Kepala Laboratorium beserta gelar'"
-                 class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Laboran Pengelola *</label>
-          <input type="text" x-model="labModal.data.laboran_name" required placeholder="Nama lengkap Laboran beserta gelar" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Maksimal Pengguna pada Waktu Sama / Beririsan (Orang) *</label>
-          <input type="number" min="1" max="500" x-model.number="labModal.data.max_capacity" required placeholder="Default: 40" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
-          <p class="text-[11px] text-slate-500 mt-1">Batas akumulasi jumlah peserta apabila terdapat beberapa kegiatan di laboratorium dan jam yang beririsan (default 40 orang).</p>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Status *</label>
-          <select x-model="labModal.data.status" required class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-emerald-700">
-            <option value="active">active (Aktif)</option>
-            <option value="inactive">inactive (Nonaktif)</option>
+        <div x-show="!labModal.is_edit">
+          <label class="block font-bold text-slate-700 mb-1">Jenis Lokasi *</label>
+          <select x-model="labModal.data.location_type" :required="!labModal.is_edit" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-emerald-700">
+            <option value="LAB">Laboratorium (ID LAB)</option>
+            <option value="GUDANG">Gudang (ID GUDANG)</option>
           </select>
         </div>
+
+        <div>
+		  <label class="block font-bold text-slate-700 mb-1">Nama Laboratorium / Lokasi *</label>
+		  <input type="text" x-model="labModal.data.lab_name" required placeholder="Contoh: Laboratorium Ilmu Tanah / Gudang Utama"
+				 class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
+		  <p x-show="labModal.is_edit" class="text-[11px] text-emerald-700 mt-1">
+			<i class="fa-solid fa-circle-info mr-1"></i>Perubahan nama otomatis menyesuaikan seluruh data inventaris &amp; transaksi pada ID lokasi ini.
+		  </p>
+		</div>
+
+		<div>
+		  <label class="block font-bold text-slate-700 mb-1">Posisi Lab (Gedung / Lantai / Lokasi Fisik) *</label>
+		  <input type="text" x-model="labModal.data.lab_position" required placeholder="Contoh: Gedung Laboratorium Lt. 2" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
+		</div>
+
+		<div>
+		  <label class="block font-bold text-slate-700 mb-1">Keterangan / Deskripsi Informasi Umum Laboratorium *</label>
+		  <textarea rows="3" x-model="labModal.data.description" required placeholder="Deskripsi fasilitas atau keterangan lokasi..." class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700"></textarea>
+		</div>
+
+		<!-- Field berikut disembunyikan & tidak wajib khusus untuk ID GUDANG -->
+		<div x-show="!isWarehouseModal()">
+		  <label class="block font-bold text-slate-700 mb-1">Jabatan Pejabat Penyetuju Dokumen *</label>
+		  <select x-model="labModal.data.approver_role" @change="onLabApproverRoleChange()" :required="!isWarehouseModal()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-emerald-700">
+			<option value="Kepala Laboratorium">Kepala Laboratorium</option>
+			<option value="Wakil Dekan Bidang Akademik">Wakil Dekan Bidang Akademik</option>
+		  </select>
+		  <p class="text-[11px] text-slate-500 mt-1">Pilih Wakil Dekan Bidang Akademik apabila posisi Kepala Laboratorium sedang kosong.</p>
+		</div>
+
+		<div x-show="!isWarehouseModal()">
+		  <label class="block font-bold text-slate-700 mb-1" x-text="'Nama ' + (labModal.data.approver_role || 'Kepala Laboratorium') + ' *'"></label>
+		  <input type="text"
+				 x-model="labModal.data.pic_name"
+				 @input="labModal.data.approver_role === 'Wakil Dekan Bidang Akademik' ? (labModal.pic_name_wd = labModal.data.pic_name) : (labModal.pic_name_kalab = labModal.data.pic_name)"
+				 :required="!isWarehouseModal()"
+				 :placeholder="labModal.data.approver_role === 'Wakil Dekan Bidang Akademik' ? 'Nama lengkap Wakil Dekan Bidang Akademik beserta gelar' : 'Nama lengkap Kepala Laboratorium beserta gelar'"
+				 class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
+		</div>
+
+		<div x-show="!isWarehouseModal()">
+		  <label class="block font-bold text-slate-700 mb-1">Laboran Pengelola *</label>
+		  <input type="text" x-model="labModal.data.laboran_name" :required="!isWarehouseModal()" placeholder="Nama lengkap Laboran beserta gelar" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
+		</div>
+
+		<div x-show="!isWarehouseModal()">
+		  <label class="block font-bold text-slate-700 mb-1">Maksimal Pengguna pada Waktu Sama / Beririsan (Orang) *</label>
+		  <input type="number" min="1" max="500" x-model.number="labModal.data.max_capacity" :required="!isWarehouseModal()" placeholder="Default: 40" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-700" />
+		  <p class="text-[11px] text-slate-500 mt-1">Batas akumulasi jumlah peserta apabila terdapat beberapa kegiatan di laboratorium dan jam yang beririsan (default 40 orang).</p>
+		</div>
+
+		<div x-show="!isWarehouseModal()">
+		  <label class="block font-bold text-slate-700 mb-1">Status *</label>
+		  <select x-model="labModal.data.status" :required="!isWarehouseModal()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-emerald-700">
+			<option value="active">active (Aktif)</option>
+			<option value="inactive">inactive (Nonaktif)</option>
+		  </select>
+		</div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button type="button" @click="labModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">
