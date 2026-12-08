@@ -1944,7 +1944,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
-                  <template x-for="row in flattenedWarehouseInLogs()" :key="row.row_key">
+                  <template x-for="row in paginateTable('gudang_in', flattenedWarehouseInLogs())" :key="row.row_key">
                     <tr class="hover:bg-slate-50">
                       <td class="px-3 py-2.5 font-mono font-bold text-emerald-900 whitespace-nowrap" x-text="row.trx_id"></td>
                       <td class="px-3 py-2.5 whitespace-nowrap" x-text="row.trx_date"></td>
