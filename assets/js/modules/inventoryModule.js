@@ -197,15 +197,16 @@ export function createInventoryModule() {
           }).length;
         },
 
-    async loadDamagedEquipment(forceRefresh = false) {
-          try {
+    async loadDamagedEquipment(forceRefresh = false, silent = false) {
+      try {
+        const runner = silent ? this.runGasSilent.bind(this) : this.runGas.bind(this);
             if (!forceRefresh && this.bundleLoaded && (this.invCache['Alat'] || []).length > 0) {
               this.damagedEquipmentList = (this.invCache['Alat'] || []).filter(r =>
                 r.condition_status === 'Rusak Ringan' || r.condition_status === 'Rusak Berat'
               );
               return;
             }
-            const res = await this.runGas('apiGetInventory', this.session.token, 'Alat', 'ALL');
+            const res = await runner('apiGetInventory', this.session.token, 'Alat', 'ALL');
             const allAlat = res.items || [];
             this.invCache['Alat'] = allAlat;
             this.damagedEquipmentList = allAlat.filter(r =>
