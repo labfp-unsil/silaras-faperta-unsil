@@ -202,8 +202,15 @@ export function createAdminModule() {
           } catch (e) { this.showToast(e.message, 'error'); }
         },
 
+    isWarehouseModal() {
+          const id = String(this.labModal?.data?.lab_id || '').trim().toUpperCase();
+          const type = String(this.labModal?.data?.location_type || '').trim().toUpperCase();
+          return id.startsWith('GUDANG') || type === 'GUDANG';
+        },
+
     openLabModal(lab) {
           if (lab) {
+            const isGudang = String(lab.lab_id || '').trim().toUpperCase().startsWith('GUDANG');
             const role = lab.approver_role || 'Kepala Laboratorium';
             const savedPic = lab.pic_name || '';
             this.labModal = {
@@ -213,6 +220,7 @@ export function createAdminModule() {
               pic_name_wd: role === 'Wakil Dekan Bidang Akademik' ? savedPic : '',
               data: {
                 lab_id: lab.lab_id,
+                location_type: isGudang ? 'GUDANG' : 'LAB',
                 lab_name: lab.lab_name || '',
                 lab_position: lab.lab_position || lab.lab_code || '',
                 description: lab.description || '',
@@ -231,6 +239,7 @@ export function createAdminModule() {
               pic_name_wd: '',
               data: {
                 lab_id: '',
+                location_type: 'LAB',
                 lab_name: '',
                 lab_position: '',
                 description: '',
