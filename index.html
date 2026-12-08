@@ -2961,8 +2961,18 @@
         <div><span class="text-slate-500">Tanggal Masuk / Update:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.entry_date || '-'"></p></div>
         <div><span class="text-slate-500">Nama Barang:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.item_name || '-'"></p></div>
         <div><span class="text-slate-500">Maker / Type / Spek:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.maker_type_spec || '-'"></p></div>
-        <div><span class="text-slate-500">Satuan:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.unit || '-'"></p></div>
-        <div><span class="text-slate-500">Kuantitas Sisa Gudang:</span><p class="font-bold text-emerald-700" x-text="(whDetailModal.item?.qty_available || 0) + ' ' + (whDetailModal.item?.unit || '')"></p></div>
+        <template x-if="whDetailModal.item?.category !== 'Bahan Kimia'">
+          <div><span class="text-slate-500">Satuan:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.unit || '-'"></p></div>
+        </template>
+        <template x-if="whDetailModal.item?.category !== 'Bahan Kimia'">
+          <div><span class="text-slate-500">Kuantitas Sisa Gudang:</span><p class="font-bold text-emerald-700" x-text="(whDetailModal.item?.qty_available || 0) + ' ' + (whDetailModal.item?.unit || '')"></p></div>
+        </template>
+        <template x-if="whDetailModal.item?.category === 'Bahan Kimia'">
+          <div><span class="text-slate-500">Kuantitas (Kemasan):</span><p class="font-bold text-slate-900" x-text="(whDetailModal.item?.qty_available ?? 0) + ' ' + (whDetailModal.item?.qty_unit || 'Botol')"></p></div>
+        </template>
+        <template x-if="whDetailModal.item?.category === 'Bahan Kimia'">
+          <div><span class="text-slate-500">Stok (Penggunaan):</span><p class="font-bold text-emerald-700" x-text="(whDetailModal.item?.stock_qty ?? whDetailModal.item?.qty_available ?? 0) + ' ' + (whDetailModal.item?.stock_unit || whDetailModal.item?.unit || '')"></p></div>
+        </template>
         <div><span class="text-slate-500">Nomor Batch / Lot:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.batch_lot || '-'"></p></div>
         <div><span class="text-slate-500">Tanggal Kedaluwarsa:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.expiry_date || '-'"></p></div>
         <div><span class="text-slate-500">Nomor CAS:</span><p class="font-bold text-slate-900" x-text="whDetailModal.item?.cas_number || '-'"></p></div>
