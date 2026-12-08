@@ -60,11 +60,33 @@ export function createWarehouseModule() {
           const rows = [];
           trxs.forEach(t => {
             const items = t.items || [];
+            if (items.length === 0) {
+              const fallbackRow = {
+                row_key: (t.trx_id || 'IN') + '-empty',
+                trx_id: t.trx_id,
+                trx_date: t.trx_date,
+                category: '-',
+                item_id: '-',
+                item_name: t.notes || 'Transaksi Barang Masuk (Detail item belum tercatat)',
+                maker_type_spec: '',
+                detail_info: '',
+                qty: '-',
+                unit: '',
+                created_by: t.created_by || '-',
+                notes: t.notes || '-'
+              };
+              if (!q || `${fallbackRow.trx_id} ${fallbackRow.item_name} ${fallbackRow.created_by} ${fallbackRow.notes}`.toLowerCase().includes(q)) {
+                rows.push(fallbackRow);
+              }
+              return;
+            }
             items.forEach((it, idx) => {
               const detailParts = [];
               if (it.batch_lot && it.batch_lot !== '-') detailParts.push('Batch: ' + it.batch_lot);
               if (it.expiry_date) detailParts.push('Exp: ' + it.expiry_date);
               if (it.cas_number) detailParts.push('CAS: ' + it.cas_number);
+              if (it.acquisition_year) detailParts.push('Thn: ' + it.acquisition_year);
+              if (it.bmn_category) detailParts.push(it.bmn_category);
               const row = {
                 row_key: (t.trx_id || 'IN') + '-' + (it.trx_item_id || idx),
                 trx_id: t.trx_id,
