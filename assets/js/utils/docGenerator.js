@@ -1648,7 +1648,7 @@ export function createDocGeneratorMixin() {
         this.downloadBase64File(res.base64, res.filename, res.mimeType);
         this.showToast('File Excel berhasil diekspor');
       } catch (e) { this.showToast(e.message, 'error'); }
-    }
+    },
 	
 	async generateUnifiedPraktikumPdf(booking, loan, usage, whReq) {
       const { jsPDF } = window.jspdf;
