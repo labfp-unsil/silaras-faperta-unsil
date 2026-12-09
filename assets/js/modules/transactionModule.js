@@ -471,7 +471,8 @@ export function createTransactionModule() {
             return;
           }
           if (!this.bookingForm.activity_title || !String(this.bookingForm.activity_title).trim()) {
-            this.showToast('Judul / Tujuan Kegiatan / Mata Kuliah wajib diisi.', 'error');
+            const labelTitle = this.bookingForm.activity_type === 'Praktikum' ? 'Mata Kuliah' : 'Judul / Tujuan Kegiatan';
+            this.showToast(`${labelTitle} wajib diisi.`, 'error');
             return;
           }
           if (this.bookingForm.activity_type === 'Praktikum') {
