@@ -908,9 +908,12 @@
           <button type="button" x-show="canView('guna_bahan')" @click="navigate('guna_bahan')" :class="activeMenu === 'guna_bahan' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-vial w-4"></i> Penggunaan Bahan/Kimia
           </button>
-          <button type="button" x-show="canView('booking_ruang')" @click="navigate('booking_ruang')" :class="activeMenu === 'booking_ruang' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition text-left leading-snug">
-            <i class="fa-solid fa-calendar-check w-4 shrink-0"></i> <span>Peminjaman Ruangan / Pengajuan Praktikum</span>
-          </button>
+          <button type="button" x-show="canView('booking_ruang')" @click="navigate('booking_ruang')" :class="activeMenu === 'booking_ruang' ? 'bg-lime-400 text-emerald-950 font-semibold shadow-sm' : 'text-emerald-100/90 hover:bg-emerald-900'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition text-left">
+          <i class="fa-solid fa-door-open w-4 shrink-0"></i> <span>Peminjaman Ruangan</span>
+        </button>
+        <button type="button" x-show="canView('pengajuan_praktikum')" @click="navigate('pengajuan_praktikum')" :class="activeMenu === 'pengajuan_praktikum' ? 'bg-lime-400 text-emerald-950 font-semibold shadow-sm' : 'text-emerald-100/90 hover:bg-emerald-900'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition text-left">
+          <i class="fa-solid fa-flask-vial w-4 shrink-0"></i> <span>Pengajuan Praktikum</span>
+        </button>
           <button type="button" x-show="canView('verifikasi')" @click="navigate('verifikasi')" :class="activeMenu === 'verifikasi' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-clipboard-check w-4"></i> Verifikasi & Persetujuan
           </button>
@@ -2291,7 +2294,7 @@
         </div>
 
         <!-- 4. PEMINJAMAN PERALATAN, PENGGUNAAN BAHAN/KIMIA, BOOKING RUANGAN & VERIFIKASI -->
-        <div x-show="['pinjam_alat','guna_bahan','booking_ruang','verifikasi'].includes(activeMenu)" class="space-y-5">
+        <div x-show="['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','verifikasi'].includes(activeMenu)" class="space-y-5">
           <div x-show="activeMenu === 'pinjam_alat'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
             <h3 class="font-bold text-lg text-emerald-950">Formulir Peminjaman Peralatan</h3>
             <div class="grid sm:grid-cols-3 gap-4">
@@ -2391,18 +2394,71 @@
             <button type="button" @click="submitUsage()" class="px-6 py-2.5 rounded-xl bg-silaras-dark text-white font-bold text-sm hover:bg-emerald-900">Kirim Permohonan Bahan</button>
           </div>
 
-          <div x-show="activeMenu === 'booking_ruang'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h3 class="font-bold text-lg text-emerald-950">Formulir Peminjaman Ruangan / Pengajuan Praktikum</h3>
-            <div class="grid sm:grid-cols-3 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Laboratorium *</label>
-                <select x-model="bookingForm.lab_id" class="w-full px-3 py-2 border rounded-xl text-sm">
+          <!-- 1. FORMULIR PEMINJAMAN RUANGAN (KHUSUS PENELITIAN & KEGIATAN LAINNYA) -->
+		  <div x-show="activeMenu === 'booking_ruang'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+			  <div>
+				<h3 class="font-bold text-lg text-emerald-950">Formulir Peminjaman Ruangan Laboratorium</h3>
+				<p class="text-xs text-slate-500">Khusus kegiatan <b>Penelitian</b> dan <b>Kegiatan Lainnya</b>. Untuk kegiatan praktikum terpadu, gunakan menu <b>Pengajuan Praktikum</b>.</p>
+			  </div>
+			</div>
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi Laboratorium *</label>
+				<select x-model="bookingForm.lab_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 				  <option value="">-- Pilih Lab --</option>
-				  <template x-for="l in (publicData.labs || []).filter(l => !String(l.lab_id || '').toUpperCase().startsWith('GUDANG'))" :key="l.lab_id">
+				  <template x-for="l in (publicData.labs || [])" :key="l.lab_id">
 					<option :value="l.lab_id" x-text="l.lab_name"></option>
 				  </template>
 				</select>
-              </div>
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Penanggung Jawab Kegiatan *</label>
+				<input type="text" x-model="bookingForm.pic_name" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Unit / Program Studi *</label>
+				<input type="text" x-model="bookingForm.unit_prodi" placeholder="Contoh: Agroteknologi / Agribisnis" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kegiatan *</label>
+				<select x-model="bookingForm.activity_type" @change="onBookingActivityTypeChange()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+				  <option value="">-- Pilih Jenis Kegiatan --</option>
+				  <option value="Penelitian">Penelitian</option>
+				  <option value="Kegiatan Lainnya">Kegiatan Lainnya</option>
+				</select>
+			  </div>
+			  <div class="md:col-span-2">
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Judul / Tujuan Kegiatan *</label>
+				<input type="text" x-model="bookingForm.activity_title" placeholder="Tuliskan judul penelitian atau nama kegiatan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal *</label>
+				<input type="date" x-model="bookingForm.booking_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Mulai (24 Jam) *</label>
+				<input type="time" x-model="bookingForm.start_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Selesai (24 Jam) *</label>
+				<input type="time" x-model="bookingForm.end_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Peserta *</label>
+				<input type="number" min="1" :max="getSelectedBookingLabMaxCapacity()" x-model.number="bookingForm.participant_count" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div class="md:col-span-2">
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Dosen Pembimbing / Keterangan Tambahan</label>
+				<input type="text" x-model="bookingForm.supervisor_name" placeholder="Nama pembimbing (jika penelitian mahasiswa) atau catatan ruangan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			</div>
+			<div class="flex items-center gap-3 pt-2">
+			  <button type="button" @click="submitBooking()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition">
+				Ajukan Penggunaan Ruangan
+			  </button>
+			</div>
+		  </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Penanggung Jawab Kegiatan *</label>
                 <input type="text" x-model="bookingForm.pic_name" class="w-full px-3 py-2 border rounded-xl text-sm" />
@@ -2658,7 +2714,301 @@
               <button type="button" @click="submitBooking()" class="px-6 py-2.5 rounded-xl bg-silaras-dark text-white font-bold text-sm hover:bg-emerald-900">Ajukan Penggunaan Ruangan</button>
             </div>
 
-          <!-- ANTREAN VERIFIKASI & PERSETUJUAN -->
+          <!-- 2. FORMULIR PENGAJUAN PRAKTIKUM TERPADU (1 DOKUMEN UTUH) -->
+		  <div x-show="activeMenu === 'pengajuan_praktikum'" class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-5">
+			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+			  <div>
+				<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 mb-1">
+				  <i class="fa-solid fa-file-shield"></i> Pengajuan Terpadu 1 Dokumen
+				</span>
+				<h3 class="font-bold text-lg text-emerald-950">Formulir Pengajuan Praktikum Terpadu</h3>
+				<p class="text-xs text-slate-500">Mencakup peminjaman ruangan, peminjaman alat lab, penggunaan bahan/bahan kimia, dan pengambilan barang gudang / PO bahan segar dalam 1 surat pengajuan.</p>
+			  </div>
+			</div>
+
+			<!-- Seksi 1: Jadwal & Ruangan Praktikum -->
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi Laboratorium *</label>
+				<select x-model="practicumForm.lab_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+				  <option value="">-- Pilih Laboratorium --</option>
+				  <template x-for="l in (publicData.labs || [])" :key="l.lab_id">
+					<option :value="l.lab_id" x-text="l.lab_name"></option>
+				  </template>
+				</select>
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Pemohon / Penanggung Jawab *</label>
+				<input type="text" x-model="practicumForm.pic_name" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Program Studi / Unit *</label>
+				<input type="text" x-model="practicumForm.unit_prodi" placeholder="Program Studi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Mata Kuliah *</label>
+				<input type="text" x-model="practicumForm.activity_title" placeholder="Contoh: Dasar-Dasar Ilmu Tanah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Acara / Modul Praktikum *</label>
+				<input type="text" x-model="practicumForm.acara" placeholder="Contoh: Acara 2 - Penetapan Kadar Air Tanah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Dosen Pengampu</label>
+				<input type="text" x-model="practicumForm.supervisor_name" placeholder="Nama Dosen Pengampu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Pelaksanaan *</label>
+				<input type="date" x-model="practicumForm.booking_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Mulai *</label>
+				<input type="time" x-model="practicumForm.start_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			  <div>
+				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Selesai *</label>
+				<input type="time" x-model="practicumForm.end_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+			  </div>
+			</div>
+
+			<!-- Seksi 2, 3, 4: Kebutuhan Terpadu dalam 1 Pengajuan -->
+			<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+			  <!-- Peralatan Laboratorium -->
+			  <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+				<div class="flex items-center justify-between">
+				  <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-microscope text-emerald-700 mr-1"></i> 1. Peminjaman Peralatan Lab</span>
+				  <button type="button" @click="openCatalogPickerModal('Alat', practicumForm.lab_id, 'prac_eq')" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800">
+					+ Alat (<span x-text="practicumForm.equipment_items.length"></span>)
+				  </button>
+				</div>
+				<template x-for="(it, idx) in practicumForm.equipment_items" :key="it.eq_inv_id || idx">
+				  <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+					<span class="truncate font-medium" x-text="it.item_name"></span>
+					<div class="flex items-center gap-1.5 shrink-0">
+					  <input type="number" min="1" :max="it.max_qty" x-model.number="it.qty" class="w-14 px-1.5 py-0.5 border rounded text-center text-xs">
+					  <button type="button" @click="practicumForm.equipment_items.splice(idx, 1)" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash-can"></i></button>
+					</div>
+				  </div>
+				</template>
+			  </div>
+
+			  <!-- Bahan & Bahan Kimia Lab -->
+			  <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+				<div class="flex items-center justify-between gap-1">
+				  <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-vial text-indigo-700 mr-1"></i> 2. Bahan & Bahan Kimia Lab</span>
+				  <div class="flex gap-1">
+					<button type="button" @click="openCatalogPickerModal('Bahan', practicumForm.lab_id, 'prac_mat')" class="px-2 py-1 rounded-lg bg-indigo-700 text-white text-[11px] font-semibold hover:bg-indigo-800">
+					  + Bahan (<span x-text="practicumForm.material_items.length"></span>)
+					</button>
+					<button type="button" @click="openCatalogPickerModal('Bahan Kimia', practicumForm.lab_id, 'prac_chem')" class="px-2 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-semibold hover:bg-purple-800">
+					  + Kimia (<span x-text="practicumForm.chemical_items.length"></span>)
+					</button>
+				  </div>
+				</div>
+				<template x-for="(m, idx) in practicumForm.material_items" :key="'mat-' + idx">
+				  <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+					<span class="truncate"><b class="text-indigo-700">[Bahan]</b> <span x-text="m.item_name"></span></span>
+					<div class="flex items-center gap-1 shrink-0">
+					  <input type="number" step="any" min="0.01" x-model.number="m.qty" class="w-16 px-1.5 py-0.5 border rounded text-center text-xs">
+					  <span class="text-[10px] text-slate-500" x-text="m.unit"></span>
+					  <button type="button" @click="practicumForm.material_items.splice(idx, 1)" class="text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
+					</div>
+				  </div>
+				</template>
+				<template x-for="(ch, idx) in practicumForm.chemical_items" :key="'chem-' + idx">
+				  <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+					<span class="truncate"><b class="text-purple-700">[Kimia]</b> <span x-text="ch.item_name"></span></span>
+					<div class="flex items-center gap-1 shrink-0">
+					  <input type="number" step="any" min="0.01" x-model.number="ch.qty" class="w-16 px-1.5 py-0.5 border rounded text-center text-xs">
+					  <span class="text-[10px] text-slate-500" x-text="ch.unit"></span>
+					  <button type="button" @click="practicumForm.chemical_items.splice(idx, 1)" class="text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
+					</div>
+				  </div>
+				</template>
+			  </div>
+
+			  <!-- Pengambilan Barang Gudang & PO Bahan Segar -->
+			  <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2.5">
+				<div class="flex items-center justify-between">
+				  <span class="text-xs font-bold text-amber-950"><i class="fa-solid fa-boxes-stacked text-amber-700 mr-1"></i> 3. Gudang & PO Bahan Segar</span>
+				  <button type="button" @click="openCatalogPickerModal('ALL', 'GUDANG', 'prac_wh')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-semibold hover:bg-amber-800">
+					+ Gudang / PO (<span x-text="practicumForm.warehouse_items.length"></span>)
+				  </button>
+				</div>
+				<template x-for="(w, idx) in practicumForm.warehouse_items" :key="w.inv_id || idx">
+				  <div class="bg-white px-2.5 py-1.5 rounded-lg border border-amber-200 text-xs space-y-1">
+					<div class="flex items-center justify-between gap-2">
+					  <template x-if="!w.is_manual_fresh">
+						<span class="truncate font-medium">
+						  <span x-show="w.is_fresh_po" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold mr-1">PO Segar</span>
+						  <span x-text="w.item_name"></span>
+						</span>
+					  </template>
+					  <template x-if="w.is_manual_fresh">
+						<input type="text" x-model="w.item_name" placeholder="Ketik nama & spek bahan segar..." class="w-full px-2 py-0.5 border border-amber-300 rounded text-xs">
+					  </template>
+					  <div class="flex items-center gap-1 shrink-0">
+						<input type="number" step="any" min="0.01" x-model.number="w.qty" class="w-14 px-1.5 py-0.5 border rounded text-center text-xs">
+						<input x-show="w.is_manual_fresh" type="text" x-model="w.unit" placeholder="kg/ikat" class="w-12 px-1 py-0.5 border rounded text-center text-xs">
+						<span x-show="!w.is_manual_fresh" class="text-[10px] text-slate-500" x-text="w.unit"></span>
+						<button type="button" @click="practicumForm.warehouse_items.splice(idx, 1)" class="text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
+					  </div>
+					</div>
+				  </div>
+				</template>
+			  </div>
+			</div>
+
+			<div class="flex items-center justify-between pt-2 border-t border-slate-100">
+			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>1 Surat Pengajuan Praktikum Terpadu</b> untuk diverifikasi Laboran & disahkan Kepala Lab.</p>
+			  <button type="button" @click="submitPracticum()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition">
+				<i class="fa-solid fa-paper-plane mr-1"></i> Ajukan Paket Praktikum (1 Dokumen)
+			  </button>
+			</div>
+		  </div>
+
+		  <!-- TABEL DAFTAR PENGAJUAN PRAKTIKUM TERPADU & TOMBOL AKSI LABORAN / KEPALA LAB -->
+		  <div x-show="['pengajuan_praktikum', 'verifikasi'].includes(activeMenu)" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+			<div class="px-5 py-3.5 bg-emerald-950 text-white flex flex-wrap items-center justify-between gap-2">
+			  <div>
+				<h4 class="text-xs font-bold uppercase tracking-wider">Pengajuan Praktikum Terpadu (Ruangan, Alat, Bahan/Kimia & Gudang/PO)</h4>
+				<p class="text-[11px] text-emerald-200/80">1 Dokumen utuh & 1 jalur persetujuan terpadu oleh Laboran dan Kepala Laboratorium</p>
+			  </div>
+			  <span class="px-2.5 py-1 rounded-lg bg-emerald-900 text-lime-300 text-xs font-bold" x-text="practicumPackages().length + ' Pengajuan'"></span>
+			</div>
+			<div class="overflow-x-auto">
+			  <table class="w-full text-xs text-left">
+				<thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+				  <tr>
+					<th class="px-4 py-3">ID Paket</th>
+					<th class="px-4 py-3">Pemohon, Lab & Mata Kuliah</th>
+					<th class="px-4 py-3">Jadwal</th>
+					<th class="px-4 py-3">Ringkasan Kebutuhan Terpadu</th>
+					<th class="px-4 py-3">Status</th>
+					<th class="px-4 py-3">Aksi (Pemohon, Laboran & Ka. Lab)</th>
+				  </tr>
+				</thead>
+				<tbody class="divide-y divide-slate-100">
+				  <template x-for="pkg in practicumPackages()" :key="pkg.booking_id">
+					<tr class="hover:bg-slate-50/80 align-top">
+					  <td class="px-4 py-3 font-mono font-bold text-emerald-900 whitespace-nowrap" x-text="pkg.booking_id"></td>
+					  <td class="px-4 py-3 space-y-0.5">
+						<div class="font-bold text-slate-800" x-text="pkg.pic_name"></div>
+						<div class="text-slate-600 font-semibold" x-text="pkg.lab_name || pkg.lab_id"></div>
+						<div class="text-emerald-800 font-bold" x-text="pkg.activity_title"></div>
+						<div class="text-[11px] text-slate-500" x-show="pkg.acara" x-text="'Acara: ' + pkg.acara"></div>
+					  </td>
+					  <td class="px-4 py-3 whitespace-nowrap">
+						<div class="font-semibold text-slate-800" x-text="String(pkg.booking_date || '').slice(0,10)"></div>
+						<div class="text-slate-500" x-text="(pkg.start_time || '') + ' - ' + (pkg.end_time || '')"></div>
+					  </td>
+					  <td class="px-4 py-3 space-y-1">
+						<div class="flex flex-wrap gap-1">
+						  <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">Ruang Lab</span>
+						  <span x-show="(pkg.equipment_items || []).length > 0" class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-semibold" x-text="(pkg.equipment_items || []).length + ' Alat'"></span>
+						  <span x-show="((pkg.material_items || []).length + (pkg.chemical_items || []).length) > 0" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-semibold" x-text="((pkg.material_items || []).length + (pkg.chemical_items || []).length) + ' Bahan/Kimia'"></span>
+						  <span x-show="(pkg.warehouse_items || []).length > 0" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold" x-text="(pkg.warehouse_items || []).length + ' Gudang/PO'"></span>
+						</div>
+					  </td>
+					  <td class="px-4 py-3">
+						<span class="px-2 py-1 rounded-lg text-[11px] font-bold"
+						  :class="{
+							'bg-amber-100 text-amber-800': pkg.status === 'pending_verification',
+							'bg-sky-100 text-sky-800': pkg.status === 'verified_laboran',
+							'bg-emerald-100 text-emerald-800': ['approved', 'in_progress', 'completed'].includes(pkg.status),
+							'bg-rose-100 text-rose-800': ['rejected', 'cancelled'].includes(pkg.status)
+						  }"
+						  x-text="pkg.status"></span>
+					  </td>
+					  <td class="px-4 py-3">
+						<div class="flex flex-wrap gap-1.5 max-w-[260px]">
+						  <!-- 1. Lihat Rincian Paket Lengkap -->
+						  <button type="button" @click="openPracticumDetailModal(pkg)" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold">
+							<i class="fa-solid fa-eye"></i> Rincian Paket
+						  </button>
+
+						  <!-- 2. Edit Item Paket (Laboran / Ka. Lab sebelum disetujui) -->
+						  <button type="button"
+							x-show="['pending_verification', 'verified_laboran'].includes(pkg.status) && (canVerifyLaboran() || canApproveKalab())"
+							@click="openEditPracticumModal(pkg)"
+							class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold">
+							<i class="fa-solid fa-pen-to-square"></i> Edit Item
+						  </button>
+
+						  <!-- 3. Verifikasi Laboran -->
+						  <button type="button"
+							x-show="pkg.status === 'pending_verification' && canVerifyLaboran()"
+							@click="processStep('booking', pkg.booking_id, 'verify_laboran')"
+							class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold">
+							<i class="fa-solid fa-clipboard-check"></i> Verifikasi Laboran
+						  </button>
+
+						  <!-- 4. Persetujuan Final Kepala Lab (1 Klik untuk seluruh komponen paket) -->
+						  <button type="button"
+							x-show="['pending_verification', 'verified_laboran'].includes(pkg.status) && canApproveKalab()"
+							@click="processStep('booking', pkg.booking_id, 'approve_kalab')"
+							class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+							<i class="fa-solid fa-check-double"></i> Setujui Paket (Ka. Lab)
+						  </button>
+
+						  <!-- 5. Tolak Pengajuan (Laboran / Ka. Lab) -->
+						  <button type="button"
+							x-show="['pending_verification', 'verified_laboran'].includes(pkg.status) && (canVerifyLaboran() || canApproveKalab())"
+							@click="processStep('booking', pkg.booking_id, 'reject')"
+							class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">
+							<i class="fa-solid fa-xmark"></i> Tolak
+						  </button>
+
+						  <!-- 6. Serah Terima & Distribusi Hari-H (Laboran) -->
+						  <button type="button"
+							x-show="pkg.status === 'approved' && (canVerifyLaboran() || canApproveKalab())"
+							@click="executeLabHandover('practicum', pkg.booking_id)"
+							class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">
+							<i class="fa-solid fa-handshake"></i> Serah Terima Hari-H
+						  </button>
+
+						  <!-- 7. Pengembalian Alat Praktikum (Laboran / Ka. Lab) -->
+						  <button type="button"
+							x-show="['approved', 'in_progress'].includes(pkg.status) && pkg.linked_loan_id && canManageReturn()"
+							@click="openReturnAssessmentModalById(pkg.linked_loan_id)"
+							class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold">
+							<i class="fa-solid fa-rotate-left"></i> Pengembalian Alat
+						  </button>
+
+						  <!-- 8. Dokumen Terpadu (Google Drive / Unduh PDF 1 Surat Utuh) -->
+						  <a x-show="pkg.booking_doc_url" :href="pkg.booking_doc_url" target="_blank"
+							class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1">
+							<i class="fa-solid fa-file-pdf"></i> Dokumen Terpadu
+						  </a>
+
+						  <!-- 9. Batalkan (Pemohon saat masih antre) -->
+						  <button type="button"
+							x-show="['pending_verification', 'verified_laboran'].includes(pkg.status) && pkg.user_id === session?.user_id"
+							@click="cancelTransaction('booking', pkg.booking_id)"
+							class="px-2.5 py-1 rounded-lg bg-slate-500 hover:bg-slate-600 text-white text-[11px] font-semibold">
+							Batalkan
+						  </button>
+
+						  <!-- 10. Hapus Data (Khusus Super Admin) -->
+						  <button type="button"
+							x-show="isSuperAdmin()"
+							@click="deleteTransaction('booking', pkg.booking_id)"
+							class="px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-900 text-white text-[11px] font-semibold">
+							<i class="fa-solid fa-trash"></i> Hapus Data
+						  </button>
+						</div>
+					  </td>
+					</tr>
+				  </template>
+				  <tr x-show="practicumPackages().length === 0">
+					<td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada pengajuan praktikum terpadu pada filter lokasi aktif.</td>
+				  </tr>
+				</tbody>
+			  </table>
+			</div>
+		  </div>
+		  
+		  <!-- ANTREAN VERIFIKASI & PERSETUJUAN -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2684,7 +3034,7 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y">
-                    <template x-for="b in filteredApprovalList(dashData.bookings)" :key="b.booking_id">
+                    <template x-for="b in nonPracticumBookings()" :key="b.booking_id">
                       <tr>
                         <td class="px-3 py-2 font-mono font-bold" x-text="b.booking_id"></td>
                         <td class="px-3 py-2"><b x-text="b.lab_name"></b><br><span x-text="'[' + b.activity_type + '] ' + b.activity_title"></span></td>
