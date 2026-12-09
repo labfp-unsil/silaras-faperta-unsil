@@ -169,7 +169,7 @@ export function createTransactionModule() {
                 });
               }
             }
-            this.catalogPickerModal = { open: true, category, target, search: '', items };
+            this.catalogPickerModal = { open: true, category, categoryFilter: 'ALL', target, search: '', items };
           } catch (e) {
             this.showToast(e.message, 'error');
           }
@@ -190,7 +190,18 @@ export function createTransactionModule() {
     getRemainingPickerQty(c) {
           if (c?.is_fresh_po) return 999999; // PO Bahan Segar tidak dibatasi stok fisik gudang
           const base = Number(c?.base_qty_available ?? c?.qty_available ?? 0);
-          ...
+          const list = this.getActivePickerTargetList();
+          const cInvId = c?.eq_inv_id || c?.inv_id;
+          const normName = String(c?.item_name || '').trim().toLowerCase();
+          const picked = list.reduce((sum, x) => {
+            const xInvId = x.eq_inv_id || x.inv_id;
+            const isSameRecord = (cInvId && xInvId)
+              ? (cInvId === xInvId)
+              : (normName && String(x.item_name || '').trim().toLowerCase() === normName);
+            return isSameRecord ? sum + Number(x.qty || x.qty_requested || 0) : sum;
+          }, 0);
+          const rem = base - picked;
+          return rem > 0 ? Number(rem.toFixed(4)) : 0;
         },
 
     filteredPickerCatalog() {
