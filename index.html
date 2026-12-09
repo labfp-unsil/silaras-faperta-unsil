@@ -3862,14 +3862,32 @@
       </div>
       <input type="text" x-model="catalogPickerModal.search" placeholder="Cari nama, kategori, spesifikasi, atau ID barang..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-emerald-700" />
       <div x-show="catalogPickerModal.target === 'booking_wh'" class="flex flex-wrap gap-1.5">
-        <template x-for="cat in ['ALL', 'Alat', 'Bahan', 'Bahan Kimia', 'Bahan Segar']" :key="cat">
-          <button type="button" @click="catalogPickerModal.categoryFilter = cat"
-                  :class="catalogPickerModal.categoryFilter === cat ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
-                  class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition"
-                  x-text="cat === 'ALL' ? 'Semua Kategori' : (cat === 'Bahan Segar' ? 'Bahan Segar (PO H-5)' : cat)">
-          </button>
-        </template>
-      </div>
+        <button type="button" @click="catalogPickerModal.categoryFilter = 'ALL'"
+                :class="catalogPickerModal.categoryFilter === 'ALL' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition">
+          Semua Kategori
+        </button>
+        <button type="button" @click="catalogPickerModal.categoryFilter = 'Alat'"
+                :class="catalogPickerModal.categoryFilter === 'Alat' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition">
+          Alat
+        </button>
+        <button type="button" @click="catalogPickerModal.categoryFilter = 'Bahan'"
+                :class="catalogPickerModal.categoryFilter === 'Bahan' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition">
+          Bahan
+        </button>
+        <button type="button" @click="catalogPickerModal.categoryFilter = 'Bahan Kimia'"
+                :class="catalogPickerModal.categoryFilter === 'Bahan Kimia' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition">
+          Bahan Kimia
+        </button>
+        <button type="button" @click="catalogPickerModal.categoryFilter = 'Bahan Segar'"
+                :class="catalogPickerModal.categoryFilter === 'Bahan Segar' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'"
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition">
+          Bahan Segar (PO H-5)
+        </button>
+      </div>>
       <div x-show="filteredPickerCatalog().length === 0" class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
         Tidak ada stok barang tersedia yang sesuai pada lokasi ini.
       </div>
