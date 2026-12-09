@@ -300,7 +300,7 @@ Alpine.data('silarasApp', () => ({
             gudang: 'Gudang & Stok Pusat',
             pinjam_alat: 'Peminjaman Peralatan',
             guna_bahan: 'Penggunaan Bahan & Bahan Kimia',
-            booking_ruang: 'Penggunaan Ruangan Laboratorium',
+            booking_ruang: 'Peminjaman Ruangan / Pengajuan Praktikum',
             verifikasi: 'Verifikasi & Persetujuan',
             laporan: 'Laporan & Ekspor',
             audit: 'Audit Trail Sistem',
