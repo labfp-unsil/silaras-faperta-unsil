@@ -54,13 +54,17 @@ export function createGasApiMixin() {
             } catch (_) {
               throw new Error(`Respons server tidak valid (HTTP ${r.status}): ${text.slice(0, 150)}`);
             }
+            if (!r.ok) {
+              const serverMsg = res?.message || res?.error || res?.msg || `HTTP ${r.status}`;
+              throw new Error(`Server API gagal merespons (HTTP ${r.status}): ${serverMsg}`);
+            }
             return res;
           })
           .then((res) => {
             finishLoading();
-            if (res && res.success === false) {
-              const errMsg = res.message || 'Terjadi kesalahan pada server.';
-              if (res.code === 'SESSION_EXPIRED' || this.isSessionExpiredError(errMsg)) {
+            if (!res || res.success === false) {
+              const errMsg = (res && res.message) || 'Terjadi kesalahan pada server.';
+              if (res?.code === 'SESSION_EXPIRED' || this.isSessionExpiredError(errMsg)) {
                 this.handleSessionExpired(errMsg);
               }
               reject(new Error(errMsg));
