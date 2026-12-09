@@ -74,7 +74,11 @@ export function createGasApiMixin() {
           })
           .catch((err) => {
             finishLoading();
-            const errMsg = (err && err.message) ? err.message : 'Gagal terhubung ke server Supabase.';
+            let errMsg = (err && err.message) ? err.message : 'Gagal terhubung ke server Supabase.';
+            if (/networkerror|failed to fetch|load failed/i.test(errMsg)) {
+              errMsg =
+                'Koneksi ke Edge Function silaras-api terblokir (CORS/NetworkError). Pastikan fungsi silaras-api sudah di-deploy tanpa error dan opsi "Verify JWT" dalam keadaan OFF di Supabase.';
+            }
             if (this.isSessionExpiredError(errMsg)) {
               this.handleSessionExpired(errMsg);
             }
