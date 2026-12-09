@@ -19,13 +19,84 @@ export function createTransactionModule() {
 
     usageForm: { category: 'Bahan', lab_id: '', usage_date: new Date().toISOString().slice(0,10), purpose: '', items: [] },
 
+    // 1. FORM KHUSUS PEMINJAMAN RUANGAN (Hanya Penelitian & Kegiatan Lainnya)
     bookingForm: {
-	  lab_id: '', pic_name: '', unit_prodi: '', activity_type: '', activity_title: '',
-	  acara: '', supervisor_name: '', booking_date: new Date().toISOString().slice(0,10),
-	  start_time: '08:00', end_time: '10:00', participant_count: 1,
-	  equipment_items: [], material_items: [], chemical_items: [],
-	  warehouse_items: [] // Seksi 4: Permintaan Barang Gudang & PO Bahan Segar
-	},
+      lab_id: '',
+      pic_name: '',
+      unit_prodi: '',
+      activity_type: '', // 'Penelitian' | 'Kegiatan Lainnya'
+      activity_title: '',
+      supervisor_name: '',
+      booking_date: new Date().toISOString().slice(0, 10),
+      start_time: '08:00',
+      end_time: '10:00',
+      participant_count: 1,
+      notes: '',
+      equipment_items: []
+    },
+
+    // 2. FORM KHUSUS PENGAJUAN PRAKTIKUM TERPADU (1 Dokumen & 1 Jalur Persetujuan)
+    practicumForm: {
+      lab_id: '',
+      pic_name: '',
+      unit_prodi: '',
+      activity_type: 'Praktikum',
+      activity_title: '', // Nama Mata Kuliah
+      acara: '',          // Acara / Modul Praktikum
+      supervisor_name: '', // Dosen Pengampu / Koordinator Praktikum
+      booking_date: new Date().toISOString().slice(0, 10),
+      start_time: '08:00',
+      end_time: '10:00',
+      participant_count: 40,
+      notes: '',
+      equipment_items: [], // Seksi 2: Peminjaman Alat Lab
+      material_items: [],  // Seksi 3A: Penggunaan Bahan Lab
+      chemical_items: [],  // Seksi 3B: Penggunaan Bahan Kimia Lab
+      warehouse_items: []  // Seksi 4: Pengambilan Barang Gudang & PO Bahan Segar
+    },
+
+    // Modal Rincian Paket Praktikum Terpadu (Untuk Pemohon, Laboran, Kepala Lab)
+    practicumDetailModal: { open: false, data: null },
+
+    openPracticumDetailModal(pkg) {
+      if (!pkg) return;
+      this.practicumDetailModal = { open: true, data: pkg };
+    },
+
+    // Filter daftar transaksi Ruangan (Non-Praktikum) vs Praktikum Terpadu
+    nonPracticumBookings() {
+      return this.filteredApprovalList(this.dashData?.bookings || []).filter(
+        (b) => String(b.activity_type || '').trim() !== 'Praktikum'
+      );
+    },
+
+    practicumPackages() {
+      return this.filteredApprovalList(this.dashData?.bookings || []).filter(
+        (b) => String(b.activity_type || '').trim() === 'Praktikum'
+      );
+    },
+
+    canVerifyLaboran() {
+      return this.hasRole('Laboran') || this.isSuperAdmin();
+    },
+
+    onBookingActivityTypeChange() {
+      if (this.bookingForm.activity_type === 'Praktikum') {
+        this.bookingForm.activity_type = '';
+      }
+      if (Number(this.bookingForm.participant_count) <= 0) {
+        this.bookingForm.participant_count = 1;
+      }
+    },
+
+    setPracticumTimePart(field, part, value) {
+      const current = String(this.practicumForm[field] || '08:00');
+      const [curH = '08', curM = '00'] = current.split(':');
+      const pad2 = (v) => String(v ?? '00').padStart(2, '0');
+      const nextH = part === 'hour' ? pad2(value) : pad2(curH);
+      const nextM = part === 'minute' ? pad2(value) : pad2(curM);
+      this.practicumForm[field] = `${nextH}:${nextM}`;
+    },
 
 	// Helper sumber data dropdown barang gudang berdasarkan kategori
 	getWarehouseDropdownItems(category) {
@@ -48,20 +119,6 @@ export function createTransactionModule() {
 		this.showToast(res?.message || 'Gagal mencatat serah terima.', 'error');
 	  }
 	},
-
-    onBookingActivityTypeChange() {
-          if (this.bookingForm.activity_type === 'Praktikum') {
-            this.bookingForm.participant_count = 40;
-          } else {
-            this.bookingForm.acara = '';
-            this.bookingForm.material_items = [];
-            this.bookingForm.chemical_items = [];
-            this.bookingForm.warehouse_items = [];
-            if (Number(this.bookingForm.participant_count) === 40) {
-              this.bookingForm.participant_count = 1;
-            }
-          }
-        },
 
     setBookingTimePart(field, part, value) {
           const current = String(this.bookingForm[field] || '08:00');
@@ -197,16 +254,17 @@ export function createTransactionModule() {
         },
 
     getActivePickerTargetList() {
-          const t = this.catalogPickerModal?.target;
-          if (t === 'whOut') return this.whOutForm?.items || [];
-          if (t === 'loan') return this.loanForm?.items || [];
-          if (t === 'usage') return this.usageForm?.items || [];
-          if (t === 'booking_eq') return this.bookingForm?.equipment_items || [];
-          if (t === 'booking_mat') return this.bookingForm?.material_items || [];
-          if (t === 'booking_chem') return this.bookingForm?.chemical_items || [];
-          if (t === 'booking_wh') return this.bookingForm?.warehouse_items || [];
-          return [];
-        },
+      const t = this.catalogPickerModal?.target;
+      if (t === 'whOut') return this.whOutForm?.items || [];
+      if (t === 'loan') return this.loanForm?.items || [];
+      if (t === 'usage') return this.usageForm?.items || [];
+      if (t === 'booking_eq') return this.bookingForm?.equipment_items || [];
+      if (t === 'prac_eq') return this.practicumForm?.equipment_items || [];
+      if (t === 'prac_mat') return this.practicumForm?.material_items || [];
+      if (t === 'prac_chem') return this.practicumForm?.chemical_items || [];
+      if (t === 'prac_wh' || t === 'booking_wh') return this.practicumForm?.warehouse_items || [];
+      return [];
+    },
 
     getRemainingPickerQty(c) {
           if (c?.is_fresh_po) return 999999; // PO Bahan Segar tidak dibatasi stok fisik gudang
@@ -477,69 +535,117 @@ export function createTransactionModule() {
           return cap > 0 ? cap : 40;
         },
 
+    // SUBMIT 1: PEMINJAMAN RUANGAN (Khusus Penelitian & Kegiatan Lainnya)
     async submitBooking() {
-          if (!this.bookingForm.lab_id) {
-            this.showToast('Silakan pilih lokasi laboratorium terlebih dahulu.', 'error');
-            return;
-          }
-          const unitProdiVal = String(this.bookingForm.unit_prodi || '').trim();
-          if (!unitProdiVal || unitProdiVal === '-') {
-            this.showToast('Unit / Program Studi wajib diisi.', 'error');
-            return;
-          }
-          if (!this.bookingForm.activity_type || !String(this.bookingForm.activity_type).trim()) {
-            this.showToast('Silakan pilih jenis kegiatan terlebih dahulu.', 'error');
-            return;
-          }
-          if (!this.bookingForm.activity_title || !String(this.bookingForm.activity_title).trim()) {
-            const labelTitle = this.bookingForm.activity_type === 'Praktikum' ? 'Mata Kuliah' : 'Judul / Tujuan Kegiatan';
-            this.showToast(`${labelTitle} wajib diisi.`, 'error');
-            return;
-          }
-          if (this.bookingForm.activity_type === 'Praktikum') {
-            if (!this.bookingForm.acara || !String(this.bookingForm.acara).trim()) {
-              this.showToast('Kolom Acara wajib diisi untuk kegiatan Praktikum.', 'error');
-              return;
-            }
-            const emptyManual = (this.bookingForm.warehouse_items || []).find(w => w.is_manual_fresh && !String(w.item_name || '').trim());
-            if (emptyManual) {
-              this.showToast('Nama & spesifikasi Bahan Segar (Input Manual) wajib diisi.', 'error');
-              return;
-            }
-            this.bookingForm.participant_count = 40;
-          }
-          const maxCap = this.getSelectedBookingLabMaxCapacity();
-          if (this.bookingForm.activity_type !== 'Praktikum' && Number(this.bookingForm.participant_count || 0) > maxCap) {
-            this.showToast(`Jumlah peserta maksimal untuk laboratorium ini adalah ${maxCap} orang.`, 'error');
-            return;
-          }
-          try {
-            const res = await this.runGas('apiCreateRoomBooking', this.session.token, this.bookingForm);
-            this.showToast(res.message);
-            const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
-            this.bookingForm = {
-              lab_id: '',
-              pic_name: this.session?.full_name || '',
-              unit_prodi: cleanUnitProdi === '-' ? '' : cleanUnitProdi,
-              activity_type: '',
-              activity_title: '',
-              acara: '',
-              booking_date: new Date().toISOString().slice(0, 10),
-              start_time: '08:00',
-              end_time: '10:00',
-              participant_count: 1,
-              equipment_items: [],
-              material_items: [],
-              chemical_items: [],
-              warehouse_items: [],
-            };
-            await this.loadDashboard();
-            if (typeof this.loadInventory === 'function' && ['inv_alat', 'inv_bahan', 'inv_kimia'].includes(this.activeMenu)) {
-              await this.loadInventory(true);
-            }
-            await this.loadPublicHome();
-          } catch (e) { this.showToast(e.message, 'error'); }
-        },
+      if (!this.bookingForm.lab_id) {
+        this.showToast('Silakan pilih lokasi laboratorium terlebih dahulu.', 'error');
+        return;
+      }
+      const unitProdiVal = String(this.bookingForm.unit_prodi || '').trim();
+      if (!unitProdiVal || unitProdiVal === '-') {
+        this.showToast('Unit / Program Studi wajib diisi.', 'error');
+        return;
+      }
+      if (!['Penelitian', 'Kegiatan Lainnya'].includes(String(this.bookingForm.activity_type || '').trim())) {
+        this.showToast('Pilih jenis kegiatan: Penelitian atau Kegiatan Lainnya.', 'error');
+        return;
+      }
+      if (!this.bookingForm.activity_title || !String(this.bookingForm.activity_title).trim()) {
+        this.showToast('Judul / Tujuan Kegiatan wajib diisi.', 'error');
+        return;
+      }
+      const maxCap = this.getSelectedBookingLabMaxCapacity();
+      if (Number(this.bookingForm.participant_count || 0) > maxCap) {
+        this.showToast(`Jumlah peserta maksimal untuk laboratorium ini adalah ${maxCap} orang.`, 'error');
+        return;
+      }
+      try {
+        const res = await this.runGas('apiCreateRoomBooking', this.session.token, {
+          ...this.bookingForm,
+          unified_practicum: false
+        });
+        this.showToast(res.message || 'Permohonan peminjaman ruangan berhasil dikirim');
+        const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
+        this.bookingForm = {
+          lab_id: '',
+          pic_name: this.session?.full_name || '',
+          unit_prodi: cleanUnitProdi === '-' ? '' : cleanUnitProdi,
+          activity_type: '',
+          activity_title: '',
+          supervisor_name: '',
+          booking_date: new Date().toISOString().slice(0, 10),
+          start_time: '08:00',
+          end_time: '10:00',
+          participant_count: 1,
+          notes: '',
+          equipment_items: []
+        };
+        await this.loadDashboard();
+        await this.loadPublicHome();
+      } catch (e) {
+        this.showToast(e.message, 'error');
+      }
+    },
+
+    // SUBMIT 2: PENGAJUAN PRAKTIKUM TERPADU (1 Dokumen & 1 Antrean Persetujuan)
+    async submitPracticum() {
+      if (!this.practicumForm.lab_id) {
+        this.showToast('Silakan pilih laboratorium pelaksanaan praktikum.', 'error');
+        return;
+      }
+      const unitProdiVal = String(this.practicumForm.unit_prodi || '').trim();
+      if (!unitProdiVal || unitProdiVal === '-') {
+        this.showToast('Unit / Program Studi wajib diisi.', 'error');
+        return;
+      }
+      if (!String(this.practicumForm.activity_title || '').trim()) {
+        this.showToast('Nama Mata Kuliah wajib diisi.', 'error');
+        return;
+      }
+      if (!String(this.practicumForm.acara || '').trim()) {
+        this.showToast('Acara / Modul Praktikum wajib diisi.', 'error');
+        return;
+      }
+      const emptyManual = (this.practicumForm.warehouse_items || []).find(
+        (w) => w.is_manual_fresh && !String(w.item_name || '').trim()
+      );
+      if (emptyManual) {
+        this.showToast('Nama & spesifikasi Bahan Segar (Input Manual) wajib diisi.', 'error');
+        return;
+      }
+      try {
+        const payload = {
+          ...this.practicumForm,
+          activity_type: 'Praktikum',
+          unified_practicum: true
+        };
+        const res = await this.runGas('apiCreatePracticumPackage', this.session.token, payload);
+        this.showToast(res.message || 'Pengajuan praktikum terpadu berhasil dikirim (1 dokumen utuh)');
+        const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
+        this.practicumForm = {
+          lab_id: '',
+          pic_name: this.session?.full_name || '',
+          unit_prodi: cleanUnitProdi === '-' ? '' : cleanUnitProdi,
+          activity_type: 'Praktikum',
+          activity_title: '',
+          acara: '',
+          supervisor_name: '',
+          booking_date: new Date().toISOString().slice(0, 10),
+          start_time: '08:00',
+          end_time: '10:00',
+          participant_count: 40,
+          notes: '',
+          equipment_items: [],
+          material_items: [],
+          chemical_items: [],
+          warehouse_items: []
+        };
+        await this.loadWorkspaceBundle(true);
+        await this.loadPublicHome();
+      } catch (e) {
+        this.showToast(e.message, 'error');
+      }
+    },
 
     getBookingSlotConflictInfo() {
           const labId = this.bookingForm?.lab_id;
