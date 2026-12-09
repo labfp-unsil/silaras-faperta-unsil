@@ -4,6 +4,8 @@ export function createAuthModule() {
   return {
     session: null,
     sessionCheckTimer: null,
+    _visibilityHandler: null,
+    googleAuthInitialized: false,
     isHandlingSessionExpiry: false,
     authModal: { open: false, mode: 'login' },
     showLoginPassword: false,
@@ -22,37 +24,47 @@ export function createAuthModule() {
       );
     },
 
+    resetSessionState_() {
+      if (typeof this.closeCameraModal === 'function') {
+        this.closeCameraModal();
+      }
+      this.session = null;
+      this.activeMenu = 'dashboard';
+      this.bundleLoaded = false;
+      this.mobileSidebarOpen = false;
+      this.invCache = { Alat: [], Bahan: [], 'Bahan Kimia': [] };
+      this.damagedEquipmentList = [];
+      this.dashData = { stats: {}, bookings: [], loans: [], usages: [], notifications: [] };
+      this.warehouseData = { stock: [], transactions: [], labs: [], takers: [], courses: [] };
+      this.adminData = { users: [], labs: [], role_permissions: null };
+      this.masterItemsList = [];
+      this.auditLogsList = [];
+
+      const modals = [
+        'invDetailModal',
+        'invFormModal',
+        'whDetailModal',
+        'whEditModal',
+        'masterFormModal',
+        'catalogPickerModal',
+        'userModal',
+        'labModal',
+        'damagedDetailModal',
+      ];
+      modals.forEach((m) => {
+        if (this[m]) this[m].open = false;
+      });
+
+      localStorage.removeItem('SILARAS_SESSION');
+    },
+
     handleSessionExpired(customMessage) {
       if (this.isHandlingSessionExpiry) return;
       if (!this.session && !localStorage.getItem('SILARAS_SESSION')) return;
 
       this.isHandlingSessionExpiry = true;
       try {
-        this.closeCameraModal();
-        this.session = null;
-        this.activeMenu = 'dashboard';
-        this.bundleLoaded = false;
-        this.mobileSidebarOpen = false;
-        this.invCache = { Alat: [], Bahan: [], 'Bahan Kimia': [] };
-        this.damagedEquipmentList = [];
-        this.dashData = { stats: {}, bookings: [], loans: [], usages: [], notifications: [] };
-        this.warehouseData = { stock: [], transactions: [], labs: [], takers: [], courses: [] };
-        this.adminData = { users: [], labs: [], role_permissions: null };
-        this.masterItemsList = [];
-        this.auditLogsList = [];
-
-        this.invDetailModal.open = false;
-        this.invFormModal.open = false;
-        this.whDetailModal.open = false;
-        this.whEditModal.open = false;
-        this.masterFormModal.open = false;
-        this.catalogPickerModal.open = false;
-        this.userModal.open = false;
-        this.labModal.open = false;
-        this.damagedDetailModal.open = false;
-
-        localStorage.removeItem('SILARAS_SESSION');
-
+        this.resetSessionState_();
         this.loadPublicHome();
         this.openAuthModal('login');
         this.showToast(
@@ -65,21 +77,25 @@ export function createAuthModule() {
     },
 
     startSessionWatcher() {
-      document.addEventListener('visibilitychange', () => {
+      if (this._visibilityHandler) {
+        document.removeEventListener('visibilitychange', this._visibilityHandler);
+      }
+      this._visibilityHandler = () => {
         if (document.visibilityState === 'visible' && this.session?.token) {
-          this.runGasSilent('apiCheckSession', this.session.token);
+          this.runGasSilent('apiCheckSession', this.session.token).catch(() => {});
         }
-      });
+      };
+      document.addEventListener('visibilitychange', this._visibilityHandler);
 
       if (this.sessionCheckTimer) clearInterval(this.sessionCheckTimer);
       this.sessionCheckTimer = setInterval(() => {
         if (this.session?.token) {
-          this.runGasSilent('apiCheckSession', this.session.token);
+          this.runGasSilent('apiCheckSession', this.session.token).catch(() => {});
         }
       }, 5 * 60 * 1000);
     },
 
-    // SINKRONISASI OTOMATIS SELURUH LOKASI PENUGASAN & NORMALISASI PERAN PENGGUNA
+    // SINKRONISASI OTOMATIS LOKASI PENUGASAN & NORMALISASI PERAN PENGGUNA
     syncActiveLabContext() {
       if (!this.session) return;
       if (typeof this.normalizeRoleList === 'function') {
@@ -97,9 +113,13 @@ export function createAuthModule() {
           this.session.assigned_labs = this.normalizeRoleList(this.session.assigned_labs);
         }
       }
-      this.session.active_lab_id = 'ALL';
-      this.invLocationFilter = 'ALL';
-      this.damagedLocationFilter = 'ALL';
+
+      // Pertahankan active_lab_id jika sudah dipilih, default ke 'ALL'
+      if (!this.session.active_lab_id) {
+        this.session.active_lab_id = 'ALL';
+      }
+      this.invLocationFilter = this.session.active_lab_id;
+      this.damagedLocationFilter = this.session.active_lab_id;
 
       const labs = (this.session.accessible_labs || []).filter(l => l.lab_id !== 'GUDANG');
       if (labs.length === 1) {
@@ -107,6 +127,37 @@ export function createAuthModule() {
         if (!this.usageForm.lab_id) this.usageForm.lab_id = labs[0].lab_id;
         if (!this.bookingForm.lab_id) this.bookingForm.lab_id = labs[0].lab_id;
       }
+    },
+
+    applyLoginSession_(res) {
+      const sessionObj = (res && res.session) ? res.session : res;
+      if (!sessionObj || !sessionObj.token) {
+        throw new Error(res?.message || 'Respons sesi login tidak valid dari server.');
+      }
+
+      const needsCompletion = Boolean(
+        res?.needsProfileCompletion ||
+        sessionObj.needs_profile_completion ||
+        !sessionObj.nim_nip ||
+        !sessionObj.unit_prodi ||
+        !sessionObj.phone
+      );
+      sessionObj.needs_profile_completion = needsCompletion;
+
+      this.session = sessionObj;
+      this.syncActiveLabContext();
+      localStorage.setItem('SILARAS_SESSION', JSON.stringify(this.session));
+      this.authModal.open = false;
+
+      this.profileForm = {
+        full_name: this.session.full_name || '',
+        nim_nip: this.session.nim_nip || '',
+        unit_prodi: this.session.unit_prodi || '',
+        phone: this.session.phone || '',
+      };
+      const cleanUnitProdi = String(this.session.unit_prodi || '').trim();
+      this.bookingForm.pic_name = this.session.full_name || '';
+      this.bookingForm.unit_prodi = cleanUnitProdi === '-' ? '' : cleanUnitProdi;
     },
 
     openAuthModal(mode = 'login') {
@@ -136,46 +187,22 @@ export function createAuthModule() {
         this.showToast('Layanan Google Sign-In belum termuat. Silakan muat ulang halaman.', 'error');
         return;
       }
-      window.google.accounts.id.initialize({
-        client_id: CONFIG.GOOGLE_CLIENT_ID,
-        callback: async (response) => {
-          try {
-            const res = await this.runGas('apiLoginWithGoogle', response.credential);
-            const sessionObj = (res && res.session) ? res.session : res;
-            if (!sessionObj || !sessionObj.token) {
-              throw new Error(res?.message || 'Gagal masuk menggunakan akun Google.');
+      if (!this.googleAuthInitialized) {
+        window.google.accounts.id.initialize({
+          client_id: CONFIG.GOOGLE_CLIENT_ID,
+          callback: async (response) => {
+            try {
+              const res = await this.runGas('apiLoginWithGoogle', response.credential);
+              this.applyLoginSession_(res);
+              this.showToast('Selamat datang di SILARAS, ' + this.session.full_name);
+              await this.loadWorkspaceBundle(false);
+            } catch (e) {
+              this.showToast(e.message, 'error');
             }
-            const needsCompletion = Boolean(
-              res?.needsProfileCompletion ||
-              sessionObj.needs_profile_completion ||
-              !sessionObj.nim_nip ||
-              !sessionObj.unit_prodi ||
-              !sessionObj.phone
-            );
-            sessionObj.needs_profile_completion = needsCompletion;
-
-            this.session = sessionObj;
-            this.syncActiveLabContext();
-            localStorage.setItem('SILARAS_SESSION', JSON.stringify(this.session));
-            this.authModal.open = false;
-
-            this.profileForm = {
-              full_name: this.session.full_name || '',
-              nim_nip: this.session.nim_nip || '',
-              unit_prodi: this.session.unit_prodi || '',
-              phone: this.session.phone || ''
-            };
-            const cleanUnitProdi = String(this.session.unit_prodi || '').trim();
-            this.bookingForm.pic_name = this.session.full_name || '';
-            this.bookingForm.unit_prodi = cleanUnitProdi === '-' ? '' : cleanUnitProdi;
-
-            this.showToast('Selamat datang di SILARAS, ' + this.session.full_name);
-            await this.loadWorkspaceBundle(false);
-          } catch (e) {
-            this.showToast(e.message, 'error');
           }
-        }
-      });
+        });
+        this.googleAuthInitialized = true;
+      }
       window.google.accounts.id.prompt();
     },
 
@@ -233,20 +260,15 @@ export function createAuthModule() {
     },
 
     async submitLogin() {
+      const email = String(this.loginForm.email || '').trim().toLowerCase();
+      const password = String(this.loginForm.password || '');
+      if (!email || !password) {
+        this.showToast('Email dan kata sandi wajib diisi.', 'error');
+        return;
+      }
       try {
-        const res = await this.runGas('apiLogin', this.loginForm.email, this.loginForm.password);
-        const sessionObj = (res && res.session) ? res.session : res;
-        if (!sessionObj || !sessionObj.token) {
-          throw new Error('Respons sesi login tidak valid dari server.');
-        }
-        this.session = sessionObj;
-        this.syncActiveLabContext();
-        localStorage.setItem('SILARAS_SESSION', JSON.stringify(this.session));
-        this.authModal.open = false;
-        this.profileForm.full_name = this.session.full_name;
-        const cleanUnitProdi = String(this.session.unit_prodi || '').trim();
-        this.bookingForm.pic_name = this.session.full_name || '';
-        this.bookingForm.unit_prodi = cleanUnitProdi === '-' ? '' : cleanUnitProdi;
+        const res = await this.runGas('apiLogin', email, password);
+        this.applyLoginSession_(res);
         this.showToast('Selamat datang di SILARAS, ' + this.session.full_name);
         await this.loadWorkspaceBundle(false);
       } catch (e) {
@@ -330,13 +352,10 @@ export function createAuthModule() {
     },
 
     logout() {
-      if (this.session?.token) this.runGas('apiLogout', this.session.token).catch(() => {});
-      this.session = null;
-      this.activeMenu = 'dashboard';
-      this.bundleLoaded = false;
-      this.invCache = { Alat: [], Bahan: [], 'Bahan Kimia': [] };
-      this.damagedEquipmentList = [];
-      localStorage.removeItem('SILARAS_SESSION');
+      if (this.session?.token) {
+        this.runGas('apiLogout', this.session.token).catch(() => {});
+      }
+      this.resetSessionState_();
       this.loadPublicHome();
     }
   };
