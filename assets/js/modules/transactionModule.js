@@ -21,7 +21,7 @@ export function createTransactionModule() {
 
     bookingForm: {
 	  lab_id: '', pic_name: '', unit_prodi: '', activity_type: '', activity_title: '',
-	  supervisor_name: '', booking_date: new Date().toISOString().slice(0,10),
+	  acara: '', supervisor_name: '', booking_date: new Date().toISOString().slice(0,10),
 	  start_time: '08:00', end_time: '10:00', participant_count: 1,
 	  equipment_items: [], material_items: [], chemical_items: [],
 	  warehouse_items: [] // Seksi 4: Permintaan Barang Gudang & PO Bahan Segar
@@ -53,8 +53,10 @@ export function createTransactionModule() {
           if (this.bookingForm.activity_type === 'Praktikum') {
             this.bookingForm.participant_count = 40;
           } else {
+            this.bookingForm.acara = '';
             this.bookingForm.material_items = [];
             this.bookingForm.chemical_items = [];
+            this.bookingForm.warehouse_items = [];
             if (Number(this.bookingForm.participant_count) === 40) {
               this.bookingForm.participant_count = 1;
             }
@@ -70,7 +72,7 @@ export function createTransactionModule() {
           this.bookingForm[field] = `${nextH}:${nextM}`;
         },
 
-    catalogPickerModal: { open: false, category: 'Alat', target: '', search: '', items: [] },
+    catalogPickerModal: { open: false, category: 'Alat', categoryFilter: 'ALL', target: '', search: '', items: [] },
 
     borrowerDetailModal: {
       open: false,
@@ -118,7 +120,7 @@ export function createTransactionModule() {
           try {
             let items = [];
             if (labId === 'GUDANG') {
-              let stockList = this.warehouseData.stock || [];
+              let stockList = this.warehouseData?.stock || [];
               if (stockList.length === 0) {
                 const whRes = await this.runGas('apiGetWarehouseData', this.session.token);
                 this.warehouseData = whRes;
@@ -137,27 +139,35 @@ export function createTransactionModule() {
                     pickQty: 1
                   };
                 });
-            } else {
-              const res = await this.runGas('apiGetInventory', this.session.token, category, labId);
-              items = (res.items || [])
-                .filter(x => {
-                  if (x.location_id !== labId) return false;
-                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
-                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
-                  return avail > 0;
-                })
-                .map(x => {
-                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
-                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
-                  const displayUnit = isChem ? (x.stock_unit || x.unit || 'mL') : (x.unit || '');
-                  return {
-                    ...x,
-                    inv_id: x.eq_inv_id || x.mat_inv_id || x.chem_inv_id,
-                    base_qty_available: avail,
-                    picker_unit: displayUnit,
+
+              // Khusus permintaan barang gudang praktikum: tambahkan katalog Bahan Segar (PO H-5) dari master_items + opsi input manual
+              if (target === 'booking_wh') {
+                const masters = this.masterItems || this.workspaceData?.masterItems || this.publicData?.master_items || [];
+                const freshCatalog = masters
+                  .filter(m => m.category === 'Bahan Segar')
+                  .map(m => ({
+                    ...m,
+                    inv_id: 'FRESH-' + m.item_id,
+                    base_qty_available: 999999,
+                    picker_unit: m.unit || 'kg',
+                    is_fresh_po: true,
+                    is_manual_fresh: false,
                     pickQty: 1
-                  };
+                  }));
+                items.push(...freshCatalog, {
+                  inv_id: '__MANUAL_FRESH__',
+                  item_id: 'PO-MANUAL',
+                  category: 'Bahan Segar',
+                  item_name: '+ Bahan Segar Lainnya (Ketik Manual)',
+                  maker_type_spec: 'Pilih jika bahan segar belum ada di katalog, lalu ketik nama & satuan pada daftar',
+                  unit: 'kg',
+                  picker_unit: 'kg',
+                  base_qty_available: 999999,
+                  is_fresh_po: true,
+                  is_manual_fresh: true,
+                  pickQty: 1
                 });
+              }
             }
             this.catalogPickerModal = { open: true, category, target, search: '', items };
           } catch (e) {
@@ -173,34 +183,28 @@ export function createTransactionModule() {
           if (t === 'booking_eq') return this.bookingForm?.equipment_items || [];
           if (t === 'booking_mat') return this.bookingForm?.material_items || [];
           if (t === 'booking_chem') return this.bookingForm?.chemical_items || [];
+          if (t === 'booking_wh') return this.bookingForm?.warehouse_items || [];
           return [];
         },
 
     getRemainingPickerQty(c) {
+          if (c?.is_fresh_po) return 999999; // PO Bahan Segar tidak dibatasi stok fisik gudang
           const base = Number(c?.base_qty_available ?? c?.qty_available ?? 0);
-          const list = this.getActivePickerTargetList();
-          const cInvId = c?.eq_inv_id || c?.inv_id;
-          const normName = String(c?.item_name || '').trim().toLowerCase();
-          const picked = list.reduce((sum, x) => {
-            const xInvId = x.eq_inv_id || x.inv_id;
-            const isSameRecord = (cInvId && xInvId)
-              ? (cInvId === xInvId)
-              : (normName && String(x.item_name || '').trim().toLowerCase() === normName);
-            return isSameRecord ? sum + Number(x.qty || x.qty_requested || 0) : sum;
-          }, 0);
-          const rem = base - picked;
-          return rem > 0 ? Number(rem.toFixed(4)) : 0;
+          ...
         },
 
     filteredPickerCatalog() {
           const q = (this.catalogPickerModal.search || '').toLowerCase().trim();
-          const list = (this.catalogPickerModal.items || []).filter(i =>
-            !q ||
-            (i.item_name || '').toLowerCase().includes(q) ||
-            (i.item_id || '').toLowerCase().includes(q) ||
-            (i.category || '').toLowerCase().includes(q) ||
-            (i.maker_type_spec || '').toLowerCase().includes(q)
-          );
+          const catFilter = this.catalogPickerModal.categoryFilter || 'ALL';
+          const list = (this.catalogPickerModal.items || []).filter(i => {
+            const matchCat = catFilter === 'ALL' || i.category === catFilter;
+            const matchSearch = !q ||
+              (i.item_name || '').toLowerCase().includes(q) ||
+              (i.item_id || '').toLowerCase().includes(q) ||
+              (i.category || '').toLowerCase().includes(q) ||
+              (i.maker_type_spec || '').toLowerCase().includes(q);
+            return matchCat && matchSearch;
+          });
           return this.sortByItemName(list, 'asc');
         },
 
@@ -321,6 +325,34 @@ export function createTransactionModule() {
               max_qty: baseAvail,
               unit: c.stock_unit || c.unit || 'mL'
             });
+          } else if (t === 'booking_wh') {
+            if (c.is_manual_fresh) {
+              this.bookingForm.warehouse_items.push({
+                inv_id: 'MANUAL-' + Date.now(),
+                item_id: '',
+                category: 'Bahan Segar',
+                item_name: '',
+                qty,
+                qty_requested: qty,
+                unit: 'kg',
+                is_fresh_po: true,
+                is_manual_fresh: true
+              });
+              ok = true;
+            } else {
+              ok = mergeOrPush(this.bookingForm.warehouse_items, {
+                inv_id: c.inv_id || c.item_id,
+                item_id: c.item_id,
+                category: c.category,
+                item_name: c.item_name,
+                qty,
+                qty_requested: qty,
+                max_qty: baseAvail,
+                unit: c.picker_unit || c.unit || '',
+                is_fresh_po: Boolean(c.is_fresh_po),
+                is_manual_fresh: false
+              });
+            }
           }
 
           if (ok) {
@@ -432,6 +464,15 @@ export function createTransactionModule() {
             return;
           }
           if (this.bookingForm.activity_type === 'Praktikum') {
+            if (!this.bookingForm.acara || !String(this.bookingForm.acara).trim()) {
+              this.showToast('Kolom Acara wajib diisi untuk kegiatan Praktikum.', 'error');
+              return;
+            }
+            const emptyManual = (this.bookingForm.warehouse_items || []).find(w => w.is_manual_fresh && !String(w.item_name || '').trim());
+            if (emptyManual) {
+              this.showToast('Nama & spesifikasi Bahan Segar (Input Manual) wajib diisi.', 'error');
+              return;
+            }
             this.bookingForm.participant_count = 40;
           }
           const maxCap = this.getSelectedBookingLabMaxCapacity();
