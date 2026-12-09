@@ -1649,5 +1649,40 @@ export function createDocGeneratorMixin() {
         this.showToast('File Excel berhasil diekspor');
       } catch (e) { this.showToast(e.message, 'error'); }
     }
+	
+	async generateUnifiedPraktikumPdf(booking, loan, usage, whReq) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.setFontSize(12);
+      doc.text('FORMULIR TERPADU KEGIATAN PRAKTIKUM & KEBUTUHAN LAB', 105, 16, { align: 'center' });
+      doc.setFontSize(9);
+      doc.text(`Ref: ${booking.booking_id} | Lab: ${booking.lab_id} | Tgl: ${booking.booking_date} (${booking.start_time}-${booking.end_time})`, 14, 24);
+      doc.text(`Mata Kuliah/Kegiatan: ${booking.activity_title} | Pemohon: ${booking.pic_name} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 29);
+
+      let y = 36;
+      const addSection = (title, head, body) => {
+        if (!body || body.length === 0) return;
+        doc.setFontSize(10);
+        doc.text(title, 14, y);
+        doc.autoTable({ startY: y + 2, head: [head], body, styles: { fontSize: 8 } });
+        y = doc.lastAutoTable.finalY + 8;
+      };
+
+      addSection('B. Peminjaman Alat Lab (' + (loan?.loan_id || '-') + ')',
+        ['No', 'Nama Alat', 'Jml', 'Kondisi Awal', 'Kondisi Kembali'],
+        (loan?.items || []).map((it, i) => [i + 1, it.item_name || it.item_id, it.qty_requested, it.initial_condition || 'Baik', it.return_condition || '-'])
+      );
+      addSection('C. Penggunaan Bahan & Bahan Kimia Lab (' + (usage?.usage_id || '-') + ')',
+        ['No', 'Kategori', 'Nama Bahan', 'Jml Diminta', 'Jml Realisasi'],
+        (usage?.items || []).map((it, i) => [i + 1, it.category, it.item_name || it.item_id, it.qty_requested, it.qty_dispensed ?? '-'])
+      );
+      addSection('D. Permintaan Barang Gudang & PO Bahan Segar (' + (whReq?.req_id || '-') + ' | Ref: ' + (whReq?.trx_out_id || '-') + ')',
+        ['No', 'Kategori', 'Nama Barang', 'Diminta', 'Keputusan', 'Disetujui', 'Lot/ED'],
+        (whReq?.items || []).map((it, i) => [i + 1, it.category, it.item_name, `${it.qty_requested} ${it.unit || ''}`, it.decision, it.qty_approved, it.batch_lot_ed || '-'])
+      );
+
+      doc.save(`Dokumen_Terpadu_Praktikum_${booking.booking_id}.pdf`);
+    },
+	
   };
 }
