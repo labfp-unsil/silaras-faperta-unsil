@@ -79,9 +79,24 @@ export function createAuthModule() {
       }, 5 * 60 * 1000);
     },
 
-    // SINKRONISASI OTOMATIS SELURUH LOKASI PENUGASAN PENGGUNA
+    // SINKRONISASI OTOMATIS SELURUH LOKASI PENUGASAN & NORMALISASI PERAN PENGGUNA
     syncActiveLabContext() {
       if (!this.session) return;
+      if (typeof this.normalizeRoleList === 'function') {
+        const cleanRoles = this.normalizeRoleList(this.session.roles);
+        if (cleanRoles.length > 0) {
+          this.session.roles = cleanRoles;
+          if (!cleanRoles.includes(this.session.active_role)) {
+            this.session.active_role = cleanRoles[0];
+          }
+          if (cleanRoles.includes('Super Admin')) {
+            this.session.is_super_admin = true;
+          }
+        }
+        if (Array.isArray(this.session.assigned_labs)) {
+          this.session.assigned_labs = this.normalizeRoleList(this.session.assigned_labs);
+        }
+      }
       this.session.active_lab_id = 'ALL';
       this.invLocationFilter = 'ALL';
       this.damagedLocationFilter = 'ALL';
