@@ -110,11 +110,21 @@ export function createAdminModule() {
           }
         },
 
+    normalizeRoleList(rawRoles) {
+          const arr = Array.isArray(rawRoles)
+            ? rawRoles
+            : (typeof rawRoles === 'string' ? rawRoles.split(',') : []);
+          return arr
+            .flatMap(r => String(r || '').split(','))
+            .map(r => r.replace(/^[\s\[\]'"]+|[\s\[\]'"]+$/g, '').trim())
+            .filter(r => r && r.toLowerCase() !== 'null' && r.toLowerCase() !== 'none');
+        },
+
     getUserRoles() {
-          const roles = Array.isArray(this.session?.roles) && this.session.roles.length > 0
+          const raw = Array.isArray(this.session?.roles) && this.session.roles.length > 0
             ? this.session.roles
             : (this.session?.active_role ? [this.session.active_role] : []);
-          return roles;
+          return this.normalizeRoleList(raw);
         },
 
     hasRole(role) {
@@ -122,7 +132,7 @@ export function createAdminModule() {
         },
 
     isSuperAdmin() {
-          return this.getUserRoles().includes('Super Admin');
+          return Boolean(this.session?.is_super_admin) || this.getUserRoles().includes('Super Admin');
         },
 
     canView(menu) {
