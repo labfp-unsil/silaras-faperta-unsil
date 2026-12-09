@@ -168,6 +168,27 @@ export function createTransactionModule() {
                   pickQty: 1
                 });
               }
+            } else {
+              const res = await this.runGas('apiGetInventory', this.session.token, category, labId);
+              items = (res.items || [])
+                .filter(x => {
+                  if (x.location_id !== labId) return false;
+                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
+                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  return avail > 0;
+                })
+                .map(x => {
+                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
+                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  const displayUnit = isChem ? (x.stock_unit || x.unit || 'mL') : (x.unit || '');
+                  return {
+                    ...x,
+                    inv_id: x.eq_inv_id || x.mat_inv_id || x.chem_inv_id,
+                    base_qty_available: avail,
+                    picker_unit: displayUnit,
+                    pickQty: 1
+                  };
+                });
             }
             this.catalogPickerModal = { open: true, category, categoryFilter: 'ALL', target, search: '', items };
           } catch (e) {
