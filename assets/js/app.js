@@ -169,6 +169,10 @@ Alpine.data('silarasApp', () => ({
               this.profileForm.full_name = this.session.full_name || '';
               this.bookingForm.pic_name = this.session.full_name || '';
               this.bookingForm.unit_prodi = cleanUnitProdi === '-' ? '' : cleanUnitProdi;
+              if (this.practicumForm) {
+                this.practicumForm.pic_name = this.session.full_name || '';
+                this.practicumForm.unit_prodi = cleanUnitProdi === '-' ? '' : cleanUnitProdi;
+              }
               this.loadWorkspaceBundle(false);
             } catch (e) {
               localStorage.removeItem('SILARAS_SESSION');
@@ -246,7 +250,7 @@ Alpine.data('silarasApp', () => ({
           try {
             const menu = this.activeMenu;
             // Jika berada di menu antrean transaksi/dashboard, tarik apiGetDashboardData dulu agar tabel langsung ter-update seketika
-            if (['pinjam_alat', 'guna_bahan', 'booking_ruang', 'verifikasi', 'dashboard'].includes(menu)) {
+            if (['pinjam_alat', 'guna_bahan', 'booking_ruang', 'pengajuan_praktikum', 'verifikasi', 'dashboard'].includes(menu)) {
               const dashRes = await this.runGasSilent('apiGetDashboardData', this.session.token);
               if (dashRes) this.dashData = this.normalizeDashboardPayload(dashRes);
             }
@@ -300,7 +304,8 @@ Alpine.data('silarasApp', () => ({
             gudang: 'Gudang & Stok Pusat',
             pinjam_alat: 'Peminjaman Peralatan',
             guna_bahan: 'Penggunaan Bahan & Bahan Kimia',
-            booking_ruang: 'Peminjaman Ruangan / Pengajuan Praktikum',
+            booking_ruang: 'Peminjaman Ruangan',
+            pengajuan_praktikum: 'Pengajuan Praktikum Terpadu',
             verifikasi: 'Verifikasi & Persetujuan',
             laporan: 'Laporan & Ekspor',
             audit: 'Audit Trail Sistem',
@@ -408,7 +413,7 @@ Alpine.data('silarasApp', () => ({
           } else if (menu === 'gudang') {
             await this.loadWarehouse();
             this.showToast('Data gudang disegarkan');
-          } else if (['pinjam_alat','guna_bahan','booking_ruang','verifikasi'].includes(menu)) {
+          } else if (['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','verifikasi'].includes(menu)) {
             await this.loadDashboard(true);
             this.showToast('Antrean permohonan disegarkan');
           } else if (menu === 'master_data') {
@@ -463,7 +468,9 @@ Alpine.data('silarasApp', () => ({
 
           if (t === 'loan' || text.includes('LN-')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pinjam_alat');
-          } else if (t === 'booking' || text.includes('BK-') || text.includes('RUANGAN')) {
+          } else if (t === 'practicum' || text.includes('PRAKTIKUM')) {
+            this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pengajuan_praktikum');
+          } else if (t === 'booking' || text.includes('BK-') || text.includes('BKG-') || text.includes('RUANGAN')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'booking_ruang');
           } else if (t === 'usage' || text.includes('US-') || text.includes('BAHAN')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'guna_bahan');
