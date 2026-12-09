@@ -19,7 +19,35 @@ export function createTransactionModule() {
 
     usageForm: { category: 'Bahan', lab_id: '', usage_date: new Date().toISOString().slice(0,10), purpose: '', items: [] },
 
-    bookingForm: { lab_id: '', pic_name: '', unit_prodi: '', activity_type: '', activity_title: '', booking_date: new Date().toISOString().slice(0,10), start_time: '08:00', end_time: '10:00', participant_count: 1, equipment_items: [], material_items: [], chemical_items: [] },
+    bookingForm: {
+	  lab_id: '', pic_name: '', unit_prodi: '', activity_type: '', activity_title: '',
+	  supervisor_name: '', booking_date: new Date().toISOString().slice(0,10),
+	  start_time: '08:00', end_time: '10:00', participant_count: 1,
+	  equipment_items: [], material_items: [], chemical_items: [],
+	  warehouse_items: [] // Seksi 4: Permintaan Barang Gudang & PO Bahan Segar
+	},
+
+	// Helper sumber data dropdown barang gudang berdasarkan kategori
+	getWarehouseDropdownItems(category) {
+	  if (category === 'Bahan Segar') {
+		// Ambil langsung dari master_items walau stok 0 + opsi input manual
+		const freshList = (this.masterItems || []).filter(m => m.category === 'Bahan Segar');
+		return [...freshList, { item_id: '__MANUAL__', item_name: '+ Bahan Segar Lainnya (Ketik Manual)', unit: 'kg', is_manual_fresh: true }];
+	  }
+	  // Kategori Alat / Bahan / Bahan Kimia: ambil dari stok gudang aktif (qty > 0)
+	  return (this.warehouseStock || []).filter(s => s.category === category && Number(s.qty_available || 0) > 0);
+	},
+
+	// Tombol eksekusi Laboran Hari-H
+	async executeLabHandover(trxCat, trxId, actualItems = null) {
+	  const res = await this.runGas('apiExecuteLabHandover', this.session.token, trxCat, trxId, actualItems);
+	  if (res?.success) {
+		this.showToast(res.message, 'success');
+		await this.loadWorkspace();
+	  } else {
+		this.showToast(res?.message || 'Gagal mencatat serah terima.', 'error');
+	  }
+	},
 
     onBookingActivityTypeChange() {
           if (this.bookingForm.activity_type === 'Praktikum') {
