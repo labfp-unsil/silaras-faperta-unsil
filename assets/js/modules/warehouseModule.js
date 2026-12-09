@@ -548,7 +548,7 @@ export function createWarehouseModule() {
           } catch (e) {
             this.showToast(e.message, 'error');
           }
-        }
+        },
 		
 	whRequests: [],
     whVerifyModal: { open: false, req: null, items: [], decision_notes: '' },
