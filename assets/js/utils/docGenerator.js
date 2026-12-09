@@ -1657,9 +1657,9 @@ export function createDocGeneratorMixin() {
       doc.text('FORMULIR TERPADU KEGIATAN PRAKTIKUM & KEBUTUHAN LAB', 105, 16, { align: 'center' });
       doc.setFontSize(9);
       doc.text(`Ref: ${booking.booking_id} | Lab: ${booking.lab_id} | Tgl: ${booking.booking_date} (${booking.start_time}-${booking.end_time})`, 14, 24);
-      doc.text(`Mata Kuliah/Kegiatan: ${booking.activity_title} | Pemohon: ${booking.pic_name} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 29);
-
-      let y = 36;
+      doc.text(`Mata Kuliah/Kegiatan: ${booking.activity_title} | Acara: ${booking.acara || '-'}`, 14, 29);
+      doc.text(`Pemohon: ${booking.pic_name} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 34);
+      let y = 41;
       const addSection = (title, head, body) => {
         if (!body || body.length === 0) return;
         doc.setFontSize(10);
