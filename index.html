@@ -2500,10 +2500,14 @@
                        :readonly="bookingForm.activity_type === 'Praktikum'"
                        :class="bookingForm.activity_type === 'Praktikum' ? 'bg-slate-100 text-slate-600 cursor-not-allowed font-bold' : 'bg-white'"
                        class="w-full px-3 py-2 border rounded-xl text-sm" />
-                <p x-show="bookingForm.activity_type === 'Praktikum'" class="text-[11px] text-emerald-800 font-semibold mt-1">
-                  Otomatis diset 40 peserta (kapasitas penuh) agar jadwal praktikum tidak terbagi dengan kegiatan lain.
-                </p>
+                <p x-show="bookingForm.activity_type === 'Praktikum'" class="text-[11px] text-emerald-700 mt-1 font-medium">
+                    Otomatis diset <span x-text="getSelectedBookingLabMaxCapacity()"></span> peserta (kapasitas penuh) agar jadwal praktikum tidak terbagi dengan kegiatan lain.
+                  </p>
               </div>
+            </div>
+            <div x-show="getBookingSlotConflictInfo()" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
+              <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+              <span x-text="getBookingSlotConflictInfo()"></span>
             </div>
 
             <div class="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
