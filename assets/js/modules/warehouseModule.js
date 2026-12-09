@@ -549,5 +549,39 @@ export function createWarehouseModule() {
             this.showToast(e.message, 'error');
           }
         }
+		
+	whRequests: [],
+    whVerifyModal: { open: false, req: null, items: [], decision_notes: '' },
+
+    openWhVerifyModal(req) {
+      this.whVerifyModal = {
+        open: true,
+        req,
+        decision_notes: req.decision_notes || '',
+        items: (req.items || []).map(it => ({
+          ...it,
+          decision: it.decision === 'pending' ? 'approved' : it.decision,
+          qty_approved: it.qty_approved || it.qty_requested,
+          batch_lot_ed: it.batch_lot_ed || '',
+          decision_note: it.decision_note || '',
+          unit_price: it.unit_price || 0,
+        })),
+      };
+    },
+
+    async submitWhRequestVerification() {
+      const m = this.whVerifyModal;
+      const res = await this.runGas('apiVerifyWarehouseRequest', this.session.token, m.req.req_id, {
+        items: m.items,
+        decision_notes: m.decision_notes,
+      });
+      if (res?.success) {
+        this.showToast(res.message, 'success');
+        this.whVerifyModal.open = false;
+        await this.loadWorkspace();
+      } else {
+        this.showToast(res?.message || 'Gagal menyimpan verifikasi gudang.', 'error');
+      }
+    },
   };
 }
