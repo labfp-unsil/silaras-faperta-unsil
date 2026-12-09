@@ -2459,260 +2459,6 @@
 			  </button>
 			</div>
 		  </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Penanggung Jawab Kegiatan *</label>
-                <input type="text" x-model="bookingForm.pic_name" class="w-full px-3 py-2 border rounded-xl text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Unit / Program Studi *</label>
-                <input type="text"
-                       x-model="bookingForm.unit_prodi"
-                       x-init="if (String(bookingForm.unit_prodi || '').trim() === '-') bookingForm.unit_prodi = ''"
-                       required
-                       placeholder="Masukkan Unit / Program Studi"
-                       class="w-full px-3 py-2 border rounded-xl text-sm" />
-              </div>
-            </div>
-            <div class="grid gap-4" :class="bookingForm.activity_type === 'Praktikum' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kegiatan *</label>
-                <select x-model="bookingForm.activity_type" @change="onBookingActivityTypeChange()" required class="w-full px-3 py-2 border rounded-xl text-sm">
-                  <option value="">-- Pilih Jenis Kegiatan --</option>
-                  <option value="Praktikum">Praktikum</option>
-                  <option value="Penelitian">Penelitian</option>
-                  <option value="Lainnya">Kegiatan Akademik Lainnya</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">
-                  <span x-text="bookingForm.activity_type === 'Praktikum' ? 'Mata Kuliah' : 'Judul / Tujuan Kegiatan'"></span> *
-                </label>
-                <input type="text" x-model="bookingForm.activity_title" required class="w-full px-3 py-2 border rounded-xl text-sm" />
-              </div>
-              <div x-show="bookingForm.activity_type === 'Praktikum'">
-                <label class="block text-xs font-bold text-slate-700 mb-1">Acara *</label>
-                <input type="text" x-model="bookingForm.acara" :required="bookingForm.activity_type === 'Praktikum'" placeholder="Contoh: Acara 1 - Pengenalan Alat / Uji Kadar Air" class="w-full px-3 py-2 border rounded-xl text-sm" />
-              </div>
-            </div>
-            <div class="grid sm:grid-cols-4 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal *</label>
-                <input type="date" x-model="bookingForm.booking_date" class="w-full px-3 py-2 border rounded-xl text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Jam Mulai (24 Jam) *</label>
-                <div class="flex items-center gap-1.5">
-                  <select :value="String(bookingForm.start_time || '08:00').split(':')[0]"
-                          @change="setBookingTimePart('start_time', 'hour', $event.target.value)"
-                          aria-label="Jam Mulai"
-                          class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-mono font-semibold bg-white">
-                    <template x-for="h in Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))" :key="'sh-' + h">
-                      <option :value="h" x-text="h"></option>
-                    </template>
-                  </select>
-                  <span class="font-bold text-slate-500">:</span>
-                  <select :value="String(bookingForm.start_time || '08:00').split(':')[1]"
-                          @change="setBookingTimePart('start_time', 'minute', $event.target.value)"
-                          aria-label="Menit Mulai"
-                          class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-mono font-semibold bg-white">
-                    <template x-for="m in Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))" :key="'sm-' + m">
-                      <option :value="m" x-text="m"></option>
-                    </template>
-                  </select>
-                  <span class="text-xs font-bold text-slate-400 shrink-0">WIB</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Jam Selesai (24 Jam) *</label>
-                <div class="flex items-center gap-1.5">
-                  <select :value="String(bookingForm.end_time || '10:00').split(':')[0]"
-                          @change="setBookingTimePart('end_time', 'hour', $event.target.value)"
-                          aria-label="Jam Selesai"
-                          class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-mono font-semibold bg-white">
-                    <template x-for="h in Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))" :key="'eh-' + h">
-                      <option :value="h" x-text="h"></option>
-                    </template>
-                  </select>
-                  <span class="font-bold text-slate-500">:</span>
-                  <select :value="String(bookingForm.end_time || '10:00').split(':')[1]"
-                          @change="setBookingTimePart('end_time', 'minute', $event.target.value)"
-                          aria-label="Menit Selesai"
-                          class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-sm font-mono font-semibold bg-white">
-                    <template x-for="m in Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))" :key="'em-' + m">
-                      <option :value="m" x-text="m"></option>
-                    </template>
-                  </select>
-                  <span class="text-xs font-bold text-slate-400 shrink-0">WIB</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">
-                  Jumlah Peserta (Maks. <span x-text="getSelectedBookingLabMaxCapacity()"></span>) *
-                </label>
-                <input type="number"
-                       min="1"
-                       :max="getSelectedBookingLabMaxCapacity()"
-                       x-model.number="bookingForm.participant_count"
-                       :readonly="bookingForm.activity_type === 'Praktikum'"
-                       :class="bookingForm.activity_type === 'Praktikum' ? 'bg-slate-100 text-slate-600 cursor-not-allowed font-bold' : 'bg-white'"
-                       class="w-full px-3 py-2 border rounded-xl text-sm" />
-                <p x-show="bookingForm.activity_type === 'Praktikum'" class="text-[11px] text-emerald-700 mt-1 font-medium">
-                    Otomatis diset <span x-text="getSelectedBookingLabMaxCapacity()"></span> peserta (kapasitas penuh) agar jadwal praktikum tidak terbagi dengan kegiatan lain.
-                  </p>
-              </div>
-            </div>
-            <div x-show="getBookingSlotConflictInfo()" class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
-              <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
-              <span x-text="getBookingSlotConflictInfo()"></span>
-            </div>
-
-            <div class="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
-              <p class="text-xs font-bold text-emerald-950">Kebutuhan Terintegrasi (Opsional):</p>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" @click="openCatalogPickerModal('Alat', bookingForm.lab_id, 'booking_eq')" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100/70 transition">
-                  + Tambah Alat (<span x-text="bookingForm.equipment_items.length"></span>)
-                </button>
-                <button x-show="bookingForm.activity_type === 'Praktikum'" type="button" @click="openCatalogPickerModal('Bahan', bookingForm.lab_id, 'booking_mat')" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100/70 transition">
-                  + Tambah Bahan (<span x-text="bookingForm.material_items.length"></span>)
-                </button>
-                <button x-show="bookingForm.activity_type === 'Praktikum'" type="button" @click="openCatalogPickerModal('Bahan Kimia', bookingForm.lab_id, 'booking_chem')" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100/70 transition">
-                  + Tambah Bahan Kimia (<span x-text="bookingForm.chemical_items.length"></span>)
-                </button>
-              </div>
-
-              <!-- Rincian Alat yang Ditambahkan -->
-              <div x-show="bookingForm.equipment_items.length > 0" class="pt-1 space-y-1.5">
-                <p class="text-[11px] font-bold text-emerald-900 uppercase tracking-wide">
-                  <i class="fa-solid fa-microscope mr-1"></i>Daftar Peralatan Dipilih:
-                </p>
-                <div class="space-y-1.5">
-                  <template x-for="(it, idx) in bookingForm.equipment_items" :key="it.eq_inv_id || idx">
-                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-emerald-200 text-xs">
-                      <div class="min-w-0">
-                        <span class="font-bold text-slate-900" x-text="it.item_name"></span>
-                        <span class="text-[10px] font-mono text-slate-400 ml-1" x-text="'(' + (it.item_id || '-') + ')'"></span>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold"
-                              x-text="it.qty + ' ' + (it.unit || 'Unit')"></span>
-                        <button type="button" @click="bookingForm.equipment_items.splice(idx, 1)"
-                                class="text-rose-600 hover:text-rose-800 p-1" title="Hapus Alat">
-                          <i class="fa-solid fa-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <!-- Rincian Bahan yang Ditambahkan -->
-              <div x-show="bookingForm.activity_type === 'Praktikum' && bookingForm.material_items.length > 0" class="pt-1 space-y-1.5">
-                <p class="text-[11px] font-bold text-teal-900 uppercase tracking-wide">
-                  <i class="fa-solid fa-seedling mr-1"></i>Daftar Bahan Dipilih:
-                </p>
-                <div class="space-y-1.5">
-                  <template x-for="(it, idx) in bookingForm.material_items" :key="it.inv_id || idx">
-                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-teal-200 text-xs">
-                      <div class="min-w-0">
-                        <span class="font-bold text-slate-900" x-text="it.item_name"></span>
-                        <span class="text-[10px] font-mono text-slate-400 ml-1" x-text="'(' + (it.item_id || '-') + ')'"></span>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="px-2 py-0.5 rounded-lg bg-teal-100 text-teal-900 font-bold"
-                              x-text="it.qty + ' ' + (it.unit || 'Satuan')"></span>
-                        <button type="button" @click="bookingForm.material_items.splice(idx, 1)"
-                                class="text-rose-600 hover:text-rose-800 p-1" title="Hapus Bahan">
-                          <i class="fa-solid fa-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <!-- Rincian Bahan Kimia yang Ditambahkan -->
-              <div x-show="bookingForm.activity_type === 'Praktikum' && bookingForm.chemical_items.length > 0" class="pt-1 space-y-1.5">
-                <p class="text-[11px] font-bold text-amber-900 uppercase tracking-wide">
-                  <i class="fa-solid fa-flask mr-1"></i>Daftar Bahan Kimia Dipilih:
-                </p>
-                <div class="space-y-1.5">
-                  <template x-for="(it, idx) in bookingForm.chemical_items" :key="it.inv_id || idx">
-                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200 text-xs">
-                      <div class="min-w-0">
-                        <span class="font-bold text-slate-900" x-text="it.item_name"></span>
-                        <span class="text-[10px] font-mono text-slate-400 ml-1" x-text="'(' + (it.item_id || '-') + ')'"></span>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold"
-                              x-text="it.qty + ' ' + (it.unit || 'Satuan')"></span>
-                        <button type="button" @click="bookingForm.chemical_items.splice(idx, 1)"
-                                class="text-rose-600 hover:text-rose-800 p-1" title="Hapus Bahan Kimia">
-                          <i class="fa-solid fa-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-            </div>
-
-			<!-- Seksi 4: Permintaan Barang Gudang & PO Bahan Segar (Khusus Praktikum) -->
-            <div x-show="bookingForm.activity_type === 'Praktikum'" class="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p class="text-xs font-bold text-amber-950">Permintaan Barang Gudang & PO Bahan Segar (Opsional):</p>
-                  <p class="text-[11px] text-amber-800">Stok Reguler Gudang minimal H-2 hari kerja • PO Bahan Segar minimal H-5 hari kerja.</p>
-                </div>
-                <button type="button"
-                        @click="openCatalogPickerModal('ALL', 'GUDANG', 'booking_wh')"
-                        class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 transition">
-                  + Tambah Barang Gudang (<span x-text="bookingForm.warehouse_items.length"></span>)
-                </button>
-              </div>
-
-              <!-- Rincian Barang Gudang yang Dipilih -->
-              <div x-show="bookingForm.warehouse_items.length > 0" class="pt-1 space-y-1.5">
-                <p class="text-[11px] font-bold text-amber-900 uppercase tracking-wide">
-                  <i class="fa-solid fa-warehouse mr-1"></i>Daftar Barang Gudang Dipilih:
-                </p>
-                <div class="space-y-1.5">
-                  <template x-for="(w, idx) in bookingForm.warehouse_items" :key="w.inv_id || idx">
-                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200 text-xs">
-                      <div class="min-w-0 flex-1">
-                        <span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mr-1"
-                              :class="w.category === 'Bahan Segar' ? 'bg-lime-100 text-lime-800' : 'bg-amber-100 text-amber-800'"
-                              x-text="w.category"></span>
-                        <template x-if="!w.is_manual_fresh">
-                          <span>
-                            <span class="font-bold text-slate-900" x-text="w.item_name"></span>
-                            <span class="text-[10px] font-mono text-slate-400 ml-1" x-text="'(' + (w.item_id || '-') + ')'"></span>
-                          </span>
-                        </template>
-                        <template x-if="w.is_manual_fresh">
-                          <span class="inline-flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0">
-                            <input type="text" x-model="w.item_name" placeholder="Ketik nama & spesifikasi bahan segar..."
-                                   class="px-2 py-1 border border-amber-300 rounded-lg text-xs w-56" />
-                            <input type="text" x-model="w.unit" placeholder="Satuan (kg/ikat/pack)"
-                                   class="px-2 py-1 border border-amber-300 rounded-lg text-xs w-24" />
-                          </span>
-                        </template>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold"
-                              x-text="(w.qty_requested || w.qty) + ' ' + (w.unit || 'Satuan')"></span>
-                        <button type="button" @click="bookingForm.warehouse_items.splice(idx, 1)"
-                                class="text-rose-600 hover:text-rose-800 p-1" title="Hapus Barang Gudang">
-                          <i class="fa-solid fa-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-            </div>
-
-              <button type="button" @click="submitBooking()" class="px-6 py-2.5 rounded-xl bg-silaras-dark text-white font-bold text-sm hover:bg-emerald-900">Ajukan Penggunaan Ruangan</button>
-            </div>
 
           <!-- 2. FORMULIR PENGAJUAN PRAKTIKUM TERPADU (1 DOKUMEN UTUH) -->
 		  <div x-show="activeMenu === 'pengajuan_praktikum'" class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-5">
@@ -3009,7 +2755,7 @@
 		  </div>
 		  
 		  <!-- ANTREAN VERIFIKASI & PERSETUJUAN -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
+          <div x-show="activeMenu === 'verifikasi'" class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-emerald-950">Daftar Permohonan & Antrean Verifikasi / Persetujuan</h3>
@@ -3202,7 +2948,6 @@
                           </button>
                         </td>
                       </tr>
-                    </template>
                     </template>
                     <tr x-show="filteredApprovalList(dashData.loans).length === 0">
                       <td colspan="6" class="px-3 py-4 text-center text-slate-400">Tidak ada antrean peminjaman alat pada lokasi aktif ini.</td>
@@ -4930,7 +4675,6 @@
         </button>
       </div>
     </div>
-  </div>
   </div>
 
   <!-- Entry Point ES Module -->
