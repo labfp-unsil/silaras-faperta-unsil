@@ -908,9 +908,12 @@
           <button type="button" x-show="canView('guna_bahan')" @click="navigate('guna_bahan')" :class="activeMenu === 'guna_bahan' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-vial w-4"></i> Penggunaan Bahan/Kimia
           </button>
-          <button type="button" x-show="canView('booking_ruang')" @click="navigate('booking_ruang')" :class="activeMenu === 'booking_ruang' ? 'bg-lime-400 text-emerald-950 font-semibold shadow-sm' : 'text-emerald-100/90 hover:bg-emerald-900'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition text-left">
-          <i class="fa-solid fa-door-open w-4 shrink-0"></i> <span>Peminjaman Ruangan</span>
-        </button>
+          <button type="button" x-show="canView('booking_ruang')" @click="navigate('booking_ruang')" :class="activeMenu === 'booking_ruang' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
+            <i class="fa-solid fa-door-open w-4"></i> Peminjaman Ruangan
+          </button>
+          <button type="button" x-show="canView('pengajuan_praktikum')" @click="navigate('pengajuan_praktikum')" :class="activeMenu === 'pengajuan_praktikum' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
+            <i class="fa-solid fa-flask-vial w-4"></i> Pengajuan Praktikum
+          </button>
         <button type="button" x-show="canView('pengajuan_praktikum')" @click="navigate('pengajuan_praktikum')" :class="activeMenu === 'pengajuan_praktikum' ? 'bg-lime-400 text-emerald-950 font-semibold shadow-sm' : 'text-emerald-100/90 hover:bg-emerald-900'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition text-left">
           <i class="fa-solid fa-flask-vial w-4 shrink-0"></i> <span>Pengajuan Praktikum</span>
         </button>
@@ -2404,7 +2407,7 @@
 			</div>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi Laboratorium *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Laboratorium *</label>
 				<select x-model="bookingForm.lab_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 				  <option value="">-- Pilih Lab --</option>
 				  <template x-for="l in (publicData.labs || [])" :key="l.lab_id">
@@ -2413,15 +2416,15 @@
 				</select>
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Penanggung Jawab Kegiatan *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Penanggung Jawab Kegiatan *</label>
 				<input type="text" x-model="bookingForm.pic_name" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Unit / Program Studi *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Unit / Program Studi *</label>
 				<input type="text" x-model="bookingForm.unit_prodi" placeholder="Contoh: Agroteknologi / Agribisnis" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kegiatan *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kegiatan *</label>
 				<select x-model="bookingForm.activity_type" @change="onBookingActivityTypeChange()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 				  <option value="">-- Pilih Jenis Kegiatan --</option>
 				  <option value="Penelitian">Penelitian</option>
@@ -2429,32 +2432,32 @@
 				</select>
 			  </div>
 			  <div class="md:col-span-2">
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Judul / Tujuan Kegiatan *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Judul / Tujuan Kegiatan *</label>
 				<input type="text" x-model="bookingForm.activity_title" placeholder="Tuliskan judul penelitian atau nama kegiatan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Tanggal *</label>
 				<input type="date" x-model="bookingForm.booking_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Mulai (24 Jam) *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jam Mulai (24 Jam) *</label>
 				<input type="time" x-model="bookingForm.start_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Selesai (24 Jam) *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jam Selesai (24 Jam) *</label>
 				<input type="time" x-model="bookingForm.end_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Peserta *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Peserta *</label>
 				<input type="number" min="1" :max="getSelectedBookingLabMaxCapacity()" x-model.number="bookingForm.participant_count" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div class="md:col-span-2">
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Dosen Pembimbing / Keterangan Tambahan</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Dosen Pembimbing / Keterangan Tambahan</label>
 				<input type="text" x-model="bookingForm.supervisor_name" placeholder="Nama pembimbing (jika penelitian mahasiswa) atau catatan ruangan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			</div>
 			<div class="flex items-center gap-3 pt-2">
-			  <button type="button" @click="submitBooking()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition">
+			  <button type="button" @click="submitBooking()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
 				Ajukan Penggunaan Ruangan
 			  </button>
 			</div>
@@ -2475,7 +2478,7 @@
 			<!-- Seksi 1: Jadwal & Ruangan Praktikum -->
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi Laboratorium *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Laboratorium *</label>
 				<select x-model="practicumForm.lab_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 				  <option value="">-- Pilih Laboratorium --</option>
 				  <template x-for="l in (publicData.labs || [])" :key="l.lab_id">
@@ -2484,35 +2487,35 @@
 				</select>
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Pemohon / Penanggung Jawab *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Pemohon / Penanggung Jawab *</label>
 				<input type="text" x-model="practicumForm.pic_name" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Program Studi / Unit *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Program Studi / Unit *</label>
 				<input type="text" x-model="practicumForm.unit_prodi" placeholder="Program Studi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Mata Kuliah *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Mata Kuliah *</label>
 				<input type="text" x-model="practicumForm.activity_title" placeholder="Contoh: Dasar-Dasar Ilmu Tanah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Acara / Modul Praktikum *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Acara / Modul Praktikum *</label>
 				<input type="text" x-model="practicumForm.acara" placeholder="Contoh: Acara 2 - Penetapan Kadar Air Tanah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Dosen Pengampu</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Dosen Pengampu</label>
 				<input type="text" x-model="practicumForm.supervisor_name" placeholder="Nama Dosen Pengampu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Pelaksanaan *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Pelaksanaan *</label>
 				<input type="date" x-model="practicumForm.booking_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Mulai *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jam Mulai *</label>
 				<input type="time" x-model="practicumForm.start_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			  <div>
-				<label class="block text-xs font-semibold text-slate-600 mb-1">Jam Selesai *</label>
+				<label class="block text-xs font-bold text-slate-700 mb-1">Jam Selesai *</label>
 				<input type="time" x-model="practicumForm.end_time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			</div>
@@ -2607,7 +2610,7 @@
 
 			<div class="flex items-center justify-between pt-2 border-t border-slate-100">
 			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>1 Surat Pengajuan Praktikum Terpadu</b> untuk diverifikasi Laboran & disahkan Kepala Lab.</p>
-			  <button type="button" @click="submitPracticum()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition">
+			  <button type="button" @click="submitPracticum()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
 				<i class="fa-solid fa-paper-plane mr-1"></i> Ajukan Paket Praktikum (1 Dokumen)
 			  </button>
 			</div>
@@ -2755,7 +2758,7 @@
 		  </div>
 		  
 		  <!-- ANTREAN VERIFIKASI & PERSETUJUAN -->
-          <div x-show="activeMenu === 'verifikasi'" class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
+          <div x-show="['verifikasi', 'pinjam_alat', 'guna_bahan', 'booking_ruang'].includes(activeMenu)" class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-emerald-950">Daftar Permohonan & Antrean Verifikasi / Persetujuan</h3>
@@ -2765,7 +2768,7 @@
                     x-text="'Filter Lokasi Aktif: ' + getActiveLabLabel()"></span>
             </div>
 
-            <div>
+           <div x-show="['verifikasi', 'booking_ruang'].includes(activeMenu)">
               <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Penggunaan Ruangan</h4>
               <div class="overflow-x-auto border rounded-xl">
                 <table class="w-full text-xs text-left">
@@ -2830,7 +2833,7 @@
                         </td>
                       </tr>
                     </template>
-                    <tr x-show="filteredApprovalList(dashData.bookings).length === 0">
+                    <tr x-show="nonPracticumBookings().length === 0">
                       <td colspan="6" class="px-3 py-4 text-center text-slate-400">Tidak ada antrean penggunaan ruangan pada lokasi aktif ini.</td>
                     </tr>
                   </tbody>
@@ -2838,7 +2841,7 @@
               </div>
             </div>
 
-            <div>
+            <div x-show="['verifikasi', 'pinjam_alat'].includes(activeMenu)">
               <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Peminjaman Peralatan</h4>
               <div class="overflow-x-auto border rounded-xl">
                 <table class="w-full text-xs text-left">
@@ -2957,7 +2960,7 @@
               </div>
             </div>
 
-            <div>
+            <div x-show="['verifikasi', 'guna_bahan'].includes(activeMenu)">
               <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Penggunaan Bahan & Bahan Kimia</h4>
               <div class="overflow-x-auto border rounded-xl">
                 <table class="w-full text-xs text-left">
