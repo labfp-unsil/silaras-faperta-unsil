@@ -523,6 +523,7 @@ export function createTransactionModule() {
               unit_prodi: cleanUnitProdi === '-' ? '' : cleanUnitProdi,
               activity_type: '',
               activity_title: '',
+              acara: '',
               booking_date: new Date().toISOString().slice(0, 10),
               start_time: '08:00',
               end_time: '10:00',
@@ -530,6 +531,7 @@ export function createTransactionModule() {
               equipment_items: [],
               material_items: [],
               chemical_items: [],
+              warehouse_items: [],
             };
             await this.loadDashboard();
             if (typeof this.loadInventory === 'function' && ['inv_alat', 'inv_bahan', 'inv_kimia'].includes(this.activeMenu)) {
@@ -537,6 +539,32 @@ export function createTransactionModule() {
             }
             await this.loadPublicHome();
           } catch (e) { this.showToast(e.message, 'error'); }
+        },
+
+    getBookingSlotConflictInfo() {
+          const labId = this.bookingForm?.lab_id;
+          const date = this.bookingForm?.booking_date;
+          const start = this.bookingForm?.start_time;
+          const end = this.bookingForm?.end_time;
+          if (!labId || !date || !start || !end || start >= end) return null;
+          const maxCap = this.getSelectedBookingLabMaxCapacity();
+          const reqCount = this.bookingForm?.activity_type === 'Praktikum'
+            ? maxCap
+            : Math.max(1, Number(this.bookingForm?.participant_count || 1));
+          const activeStatuses = ['pending_verification', 'verified_laboran', 'approved_kalab', 'approved'];
+          const list = (this.dashboardData?.bookings || []).filter(b =>
+            b.lab_id === labId &&
+            String(b.booking_date || '').slice(0, 10) === date &&
+            activeStatuses.includes(b.status) &&
+            start < b.end_time &&
+            end > b.start_time
+          );
+          const used = list.reduce((sum, b) => sum + Number(b.participant_count || 0), 0);
+          if (used + reqCount > maxCap) {
+            const names = list.map(b => `${b.activity_title || b.activity_type} (${b.start_time}-${b.end_time})`).join(', ');
+            return `Slot ${start}-${end} pada ${date} sudah penuh (${used}/${maxCap} orang terpakai oleh: ${names}). Silakan pilih jam atau tanggal lain.`;
+          }
+          return null;
         },
 
     async processStep(type, id, step) {
