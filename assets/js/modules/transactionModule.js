@@ -789,8 +789,14 @@ export function createTransactionModule() {
           unified_practicum: true
         };
         const res = await this.runGas('apiCreatePracticumPackage', this.session.token, payload);
-        const createdBooking = res?.booking || {};
-        const createdPkgId = res?.booking_id || createdBooking?.booking_id;
+        const createdBooking = res?.booking || res?.data?.booking || res?.data || {};
+        const createdPkgId =
+          res?.booking_id ||
+          res?.data?.booking_id ||
+          res?.package_id ||
+          createdBooking?.booking_id ||
+          createdBooking?.id ||
+          res?.id;
 
         // Otomatis generate PDF Penggunaan Ruangan / Praktikum Terpadu & unggah ke Google Drive
         let driveArchived = false;
@@ -833,13 +839,18 @@ export function createTransactionModule() {
                 pdfDataUrl,
                 pdfFileName
               );
-              driveArchived = Boolean(attachRes?.booking_doc_url);
+              driveArchived = Boolean(attachRes?.booking_doc_url || attachRes?.doc_url || attachRes?.url);
+            } else {
+              console.warn('PDF Pengajuan Praktikum tidak terbentuk (pdfDataUrl kosong).');
             }
           } catch (docErr) {
             console.error('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
             this.showToast('Pengajuan tersimpan, namun arsip otomatis ke Google Drive gagal: ' + (docErr?.message || docErr), 'error');
           }
+        } else {
+          console.warn('booking_id tidak ditemukan pada respons apiCreatePracticumPackage:', res);
         }
+        
 
         if (driveArchived) {
           this.showToast('Pengajuan praktikum terpadu berhasil dibuat & dokumen terarsip ke Google Drive!');
