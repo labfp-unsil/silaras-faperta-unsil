@@ -3115,9 +3115,17 @@
                                 Batalkan
                               </button>
 
-                              <!-- 4. Dokumen baru dibuat/diunduh saat Serah Terima / Selesai -->
+                              <!-- 4. Tombol Selesai (Laboran / Ka. Lab setelah Serah Terima Hari-H / status 'dispensed') -->
                               <button type="button"
-                                      x-show="['approved','approved_kalab','dispensed','completed'].includes(u.status) || u.usage_doc_url"
+                                      x-show="u.status === 'dispensed' && (canVerifyLaboran() || canApproveKalab())"
+                                      @click="completeMaterialUsage(u.usage_id)"
+                                      class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-check-double mr-1"></i>Selesai
+                              </button>
+
+                              <!-- 5. Dokumen baru dibuat, diupload & bisa diunduh saat tombol Selesai diklik -->
+                              <button type="button"
+                                      x-show="u.status === 'completed' || u.usage_doc_url"
                                       @click.stop.prevent="generateMaterialUsageDoc(u)"
                                       :title="u.usage_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Bahan & Bahan Kimia (.pdf)'"
                                       class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
@@ -3126,7 +3134,7 @@
                                 <span x-text="u.usage_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
                               </button>
 
-                              <!-- 5. Hapus Data (Super Admin) -->
+                              <!-- 6. Hapus Data (Super Admin) -->
                               <button type="button"
                                       x-show="isSuperAdmin()"
                                       @click="deleteTransaction('usage', u.usage_id)"
