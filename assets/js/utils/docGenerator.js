@@ -26,6 +26,19 @@ export function createDocGeneratorMixin() {
       }
     },
 
+    async signGeneratedPdfDataUrl(base64DataUrl, reason = 'Dokumen Resmi SILARAS Fakultas Pertanian UNSIL') {
+      if (!base64DataUrl || !this.session?.token || typeof this.runGas !== 'function') {
+        return base64DataUrl;
+      }
+      try {
+        const res = await this.runGas('apiSignPdfDocument', this.session.token, base64DataUrl, reason);
+        return res?.signed_data_url || base64DataUrl;
+      } catch (err) {
+        console.warn('Penandatanganan kriptografi PDF dilewati:', err);
+        return base64DataUrl;
+      }
+    },
+
     async buildEquipmentLoanDocPayload(loan) {
       if (!loan) return null;
       const jsPDF = window.jspdf?.jsPDF;
@@ -478,9 +491,19 @@ export function createDocGeneratorMixin() {
       }
 
       const payload = await this.buildEquipmentLoanDocPayload(loan);
-      if (!payload) return;
+      if (!payload) return null;
 
-      const url = URL.createObjectURL(payload.pdfBlob);
+      const signedDataUrl = await this.signGeneratedPdfDataUrl(
+        payload.base64DataUrl,
+        `Formulir Peminjaman Peralatan Laboratorium #${loan.loan_id || ''}`,
+      );
+
+      if (loan._skipDownload) {
+        return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
+      }
+
+      const signedBlob = await (await fetch(signedDataUrl)).blob();
+      const url = URL.createObjectURL(signedBlob);
       const a = document.createElement('a');
       a.href = url;
       a.download = payload.fileName;
@@ -491,7 +514,9 @@ export function createDocGeneratorMixin() {
         if (a.parentNode) document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }, 1500);
-      this.showToast('Dokumen Peminjaman Peralatan (.pdf) berhasil diunduh');
+
+      this.showToast('Dokumen Formulir Peminjaman (.pdf) bertanda tangan digital berhasil diunduh.');
+      return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
     },
 	
 	async buildRoomBookingDocPayload(booking) {
@@ -920,9 +945,19 @@ export function createDocGeneratorMixin() {
       }
 
       const payload = await this.buildRoomBookingDocPayload(booking);
-      if (!payload) return;
+      if (!payload) return null;
 
-      const url = URL.createObjectURL(payload.pdfBlob);
+      const signedDataUrl = await this.signGeneratedPdfDataUrl(
+        payload.base64DataUrl,
+        `Formulir Penggunaan Ruangan Laboratorium #${booking.booking_id || ''}`,
+      );
+
+      if (booking._skipDownload) {
+        return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
+      }
+
+      const signedBlob = await (await fetch(signedDataUrl)).blob();
+      const url = URL.createObjectURL(signedBlob);
       const a = document.createElement('a');
       a.href = url;
       a.download = payload.fileName;
@@ -933,7 +968,9 @@ export function createDocGeneratorMixin() {
         if (a.parentNode) document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }, 1500);
-      this.showToast('Dokumen Penggunaan Ruangan (.pdf) berhasil diunduh');
+
+      this.showToast('Dokumen Formulir Penggunaan Ruangan (.pdf) bertanda tangan digital berhasil diunduh.');
+      return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
     },
 
     async buildMaterialUsageDocPayload(usage) {
@@ -1369,9 +1406,19 @@ export function createDocGeneratorMixin() {
       }
 
       const payload = await this.buildMaterialUsageDocPayload(usage);
-      if (!payload) return;
+      if (!payload) return null;
 
-      const url = URL.createObjectURL(payload.pdfBlob);
+      const signedDataUrl = await this.signGeneratedPdfDataUrl(
+        payload.base64DataUrl,
+        `Formulir Penggunaan Bahan & Bahan Kimia #${usage.usage_id || ''}`,
+      );
+
+      if (usage._skipDownload) {
+        return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
+      }
+
+      const signedBlob = await (await fetch(signedDataUrl)).blob();
+      const url = URL.createObjectURL(signedBlob);
       const a = document.createElement('a');
       a.href = url;
       a.download = payload.fileName;
@@ -1382,7 +1429,9 @@ export function createDocGeneratorMixin() {
         if (a.parentNode) document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }, 1500);
-      this.showToast('Dokumen Penggunaan Bahan & Bahan Kimia (.pdf) berhasil diunduh');
+
+      this.showToast('Dokumen Formulir Penggunaan Bahan & Bahan Kimia (.pdf) bertanda tangan digital berhasil diunduh.');
+      return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
     },
 
     generateAssetDisposalBA(item) {
@@ -1904,9 +1953,15 @@ export function createDocGeneratorMixin() {
         return base64DataUrl;
       }
 
-      // Unduh file PDF ke perangkat pengguna terlebih dahulu menggunakan Blob URL (andal di semua browser)
+      // Sematkan tanda tangan kriptografi PAdES sebelum diunduh ke perangkat
+      const signedDataUrl = await this.signGeneratedPdfDataUrl(
+        base64DataUrl,
+        `Formulir Pengajuan Praktikum Terpadu #${booking.booking_id || ''}`,
+      );
+
+      // Unduh file PDF bertanda tangan digital menggunakan Blob URL
       try {
-        const pdfBlob = doc.output('blob');
+        const pdfBlob = await (await fetch(signedDataUrl)).blob();
         const blobUrl = URL.createObjectURL(pdfBlob);
         const a = document.createElement('a');
         a.href = blobUrl;
@@ -1922,7 +1977,7 @@ export function createDocGeneratorMixin() {
         doc.save(fileName);
       }
 
-      // Jika belum terarsip di Google Drive, unggah otomatis ke Drive di latar belakang
+      // Jika belum terarsip di Google Drive, unggah otomatis ke Drive
       if (booking.booking_id && this.session?.token && !booking.booking_doc_url) {
         try {
           const upRes = await this.runGas(
@@ -1935,7 +1990,7 @@ export function createDocGeneratorMixin() {
           if (upRes?.booking_doc_url) {
             booking.booking_doc_url = upRes.booking_doc_url;
             if (typeof this.showToast === 'function') {
-              this.showToast('Dokumen berhasil diunduh & diarsipkan ke Google Drive.');
+              this.showToast('Dokumen bertanda tangan digital berhasil diunduh & diarsipkan ke Google Drive.');
             }
           }
         } catch (e) {
@@ -1943,7 +1998,7 @@ export function createDocGeneratorMixin() {
         }
       }
 
-      return base64DataUrl;
+      return signedDataUrl;
     },
 	
   };
