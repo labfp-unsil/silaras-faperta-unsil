@@ -949,7 +949,7 @@ export function createTransactionModule() {
                   const enrichedLoanForDoc = {
                     ...loanObj,
                     status: res.status || 'borrowed',
-                    handover_role: this.session?.role || '',
+                    handover_role: this.session?.active_role || (Array.isArray(this.session?.roles) ? this.session.roles.join(', ') : (this.session?.roles || '')),
                     approved_by: this.session?.full_name || loanObj.approved_by,
                     approved_at: nowIso,
                     verified_by: loanObj.verified_by || this.session?.full_name,
@@ -1361,7 +1361,7 @@ export function createTransactionModule() {
                   ...refreshedLoan,
                   status: res?.status || refreshedLoan.status || 'returned',
                   handover_by: refreshedLoan.handover_by || this.session?.full_name || '',
-                  handover_role: this.session?.role || '',
+                  handover_role: this.session?.active_role || (Array.isArray(this.session?.roles) ? this.session.roles.join(', ') : (this.session?.roles || '')),
                   returned_at: refreshedLoan.returned_at || nowIso,
                   return_notes: modal.notes || refreshedLoan.return_notes || '',
                 };
