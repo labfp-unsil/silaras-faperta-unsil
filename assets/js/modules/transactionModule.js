@@ -198,7 +198,7 @@ export function createTransactionModule() {
                 });
 
               // Khusus permintaan barang gudang praktikum: tambahkan katalog Bahan Segar (PO H-5) dari master_items + opsi input manual
-              if (target === 'booking_wh') {
+              if (target === 'prac_wh' || target === 'booking_wh') {
                 const masters = this.masterItems || this.workspaceData?.masterItems || this.publicData?.master_items || [];
                 const freshCatalog = masters
                   .filter(m => m.category === 'Bahan Segar')
@@ -321,7 +321,7 @@ export function createTransactionModule() {
           }
 
           const t = this.catalogPickerModal.target;
-          const isEquipment = this.catalogPickerModal.category === 'Alat' || c.category === 'Alat' || t === 'loan' || t === 'booking_eq';
+          const isEquipment = this.catalogPickerModal.category === 'Alat' || c.category === 'Alat' || t === 'loan' || t === 'booking_eq' || t === 'prac_eq';
           const rawQty = Number(domQty || 1);
           const qty = isEquipment ? Math.round(rawQty) : rawQty;
 
@@ -396,8 +396,17 @@ export function createTransactionModule() {
               max_qty: baseAvail,
               unit: c.unit || 'Unit'
             });
-          } else if (t === 'booking_mat') {
-            ok = mergeOrPush(this.bookingForm.material_items, {
+          } else if (t === 'prac_eq') {
+            ok = mergeOrPush(this.practicumForm.equipment_items, {
+              eq_inv_id: c.eq_inv_id || c.inv_id,
+              item_id: c.item_id,
+              item_name: c.item_name,
+              qty,
+              max_qty: baseAvail,
+              unit: c.unit || 'Unit'
+            });
+          } else if (t === 'prac_mat' || t === 'booking_mat') {
+            ok = mergeOrPush(this.practicumForm.material_items, {
               inv_id: c.inv_id,
               item_id: c.item_id,
               item_name: c.item_name,
@@ -405,8 +414,8 @@ export function createTransactionModule() {
               max_qty: baseAvail,
               unit: c.unit || 'Satuan'
             });
-          } else if (t === 'booking_chem') {
-            ok = mergeOrPush(this.bookingForm.chemical_items, {
+          } else if (t === 'prac_chem' || t === 'booking_chem') {
+            ok = mergeOrPush(this.practicumForm.chemical_items, {
               inv_id: c.inv_id,
               item_id: c.item_id,
               item_name: c.item_name,
@@ -415,9 +424,9 @@ export function createTransactionModule() {
               max_qty: baseAvail,
               unit: c.stock_unit || c.unit || 'mL'
             });
-          } else if (t === 'booking_wh') {
+          } else if (t === 'prac_wh' || t === 'booking_wh') {
             if (c.is_manual_fresh) {
-              this.bookingForm.warehouse_items.push({
+              this.practicumForm.warehouse_items.push({
                 inv_id: 'MANUAL-' + Date.now(),
                 item_id: '',
                 category: 'Bahan Segar',
@@ -430,7 +439,7 @@ export function createTransactionModule() {
               });
               ok = true;
             } else {
-              ok = mergeOrPush(this.bookingForm.warehouse_items, {
+              ok = mergeOrPush(this.practicumForm.warehouse_items, {
                 inv_id: c.inv_id || c.item_id,
                 item_id: c.item_id,
                 category: c.category,
