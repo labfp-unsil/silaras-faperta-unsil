@@ -520,6 +520,29 @@ export function createTransactionModule() {
           }
           try {
             const res = await this.runGas('apiCreateEquipmentLoan', this.session.token, this.loanForm);
+            const createdLoanId = res?.loan_id || res?.loan?.loan_id;
+            if (createdLoanId && typeof this.generateEquipmentLoanDoc === 'function') {
+              try {
+                const labObj = (this.publicData?.labs || []).find((l) => l.lab_id === this.loanForm.lab_id);
+                const generated = await this.generateEquipmentLoanDoc({
+                  ...this.loanForm,
+                  loan_id: createdLoanId,
+                  lab_name: labObj?.lab_name || this.loanForm.lab_id,
+                  borrower_name: this.session?.full_name || '-',
+                  borrower_nim_nip: this.session?.nim_nip || '-',
+                  unit_prodi: this.session?.unit_prodi || '-',
+                  status: res?.status || 'pending_verification',
+                  created_at: new Date().toISOString(),
+                  items: (this.loanForm.items || []).map((it) => ({ ...it, qty_requested: it.qty })),
+                  _skipDownload: true
+                });
+                if (generated?.base64DataUrl) {
+                  await this.runGas('apiAttachLoanDocument', this.session.token, createdLoanId, generated.base64DataUrl, generated.fileName);
+                }
+              } catch (upErr) {
+                console.warn('Auto-upload PDF Peminjaman Alat:', upErr);
+              }
+            }
             this.showToast(res.message || 'Permohonan peminjaman alat berhasil dikirim');
             this.loanForm.items = [];
             this.loanForm.purpose = '';
@@ -532,6 +555,29 @@ export function createTransactionModule() {
     async submitUsage() {
           try {
             const res = await this.runGas('apiCreateMaterialUsage', this.session.token, this.usageForm);
+            const createdUsageId = res?.usage_id || res?.usage?.usage_id;
+            if (createdUsageId && typeof this.generateMaterialUsageDoc === 'function') {
+              try {
+                const labObj = (this.publicData?.labs || []).find((l) => l.lab_id === this.usageForm.lab_id);
+                const generated = await this.generateMaterialUsageDoc({
+                  ...this.usageForm,
+                  usage_id: createdUsageId,
+                  lab_name: labObj?.lab_name || this.usageForm.lab_id,
+                  requester_name: this.session?.full_name || '-',
+                  requester_nim_nip: this.session?.nim_nip || '-',
+                  unit_prodi: this.session?.unit_prodi || '-',
+                  status: res?.status || 'pending_verification',
+                  created_at: new Date().toISOString(),
+                  items: (this.usageForm.items || []).map((it) => ({ ...it, qty_requested: it.qty })),
+                  _skipDownload: true
+                });
+                if (generated?.base64DataUrl) {
+                  await this.runGas('apiAttachUsageDocument', this.session.token, createdUsageId, generated.base64DataUrl, generated.fileName);
+                }
+              } catch (upErr) {
+                console.warn('Auto-upload PDF Penggunaan Bahan:', upErr);
+              }
+            }
             this.showToast(res.message);
             this.usageForm.items = [];
             await this.loadDashboard();
@@ -573,6 +619,28 @@ export function createTransactionModule() {
           ...this.bookingForm,
           unified_practicum: false
         });
+        const createdBookingId = res?.booking_id || res?.booking?.booking_id;
+        if (createdBookingId && typeof this.generateRoomBookingDoc === 'function') {
+          try {
+            const labObj = (this.publicData?.labs || []).find((l) => l.lab_id === this.bookingForm.lab_id);
+            const generated = await this.generateRoomBookingDoc({
+              ...this.bookingForm,
+              booking_id: createdBookingId,
+              lab_name: labObj?.lab_name || this.bookingForm.lab_id,
+              pic_name: this.bookingForm.pic_name || this.session?.full_name || '-',
+              pic_nim_nip: this.session?.nim_nip || '-',
+              status: res?.status || 'pending_verification',
+              created_at: new Date().toISOString(),
+              _skipDownload: true
+            });
+            if (generated?.base64DataUrl) {
+              await this.runGas('apiAttachBookingDocument', this.session.token, createdBookingId, generated.base64DataUrl, generated.fileName);
+            }
+          } catch (upErr) {
+            console.warn('Auto-upload PDF Peminjaman Ruangan:', upErr);
+          }
+        }
+        this.showToast(res.message || 'Permohonan peminjaman ruangan berhasil dikirim');
         this.showToast(res.message || 'Permohonan peminjaman ruangan berhasil dikirim');
         const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
         this.bookingForm = {
@@ -629,34 +697,45 @@ export function createTransactionModule() {
           unified_practicum: true
         };
         const res = await this.runGas('apiCreatePracticumPackage', this.session.token, payload);
+        const createdPkgId = res?.booking_id || res?.booking?.booking_id;
 
-        // Otomatis generate PDF & unggah ke folder Google Drive Practicum_Documents
-        if (res?.booking_id) {
+        // Otomatis generate PDF bertanda tangan QR & unggah ke folder Google Drive Practicum_Documents
+        let driveArchived = false;
+        if (createdPkgId) {
           try {
-            const labObj = (this.labs || []).find((l) => l.lab_id === payload.lab_id);
+            const labObj = (this.publicData?.labs || this.labs || []).find((l) => l.lab_id === payload.lab_id);
             const docRecord = {
               ...payload,
-              booking_id: res.booking_id,
+              booking_id: createdPkgId,
               lab_name: labObj?.lab_name || payload.lab_id,
               pic_name: payload.pic_name || this.session?.full_name || '-',
-              status: 'approved'
+              pic_email: this.session?.email || '',
+              pic_nim_nip: this.session?.nim_nip || '-',
+              created_at: new Date().toISOString(),
+              status: res?.status || 'approved'
             };
             const pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
             if (pdfDataUrl) {
-              await this.runGas(
+              const attachRes = await this.runGas(
                 'apiAttachPracticumDocument',
                 this.session.token,
-                res.booking_id,
+                createdPkgId,
                 pdfDataUrl,
-                `Formulir_Praktikum_Terpadu_${res.booking_id}.pdf`
+                `Formulir_Praktikum_Terpadu_${createdPkgId}.pdf`
               );
+              driveArchived = Boolean(attachRes?.booking_doc_url);
             }
           } catch (docErr) {
-            console.warn('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
+            console.error('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
+            this.showToast('Pengajuan tersimpan, namun arsip otomatis ke Google Drive gagal: ' + (docErr?.message || docErr), 'error');
           }
         }
 
-        this.showToast(res.message || 'Pengajuan praktikum terpadu berhasil dibuat & dokumen diarsipkan ke Google Drive');
+        if (driveArchived) {
+          this.showToast('Pengajuan praktikum terpadu berhasil dibuat & dokumen terarsip ke Google Drive!');
+        } else {
+          this.showToast(res.message || 'Pengajuan praktikum terpadu berhasil dibuat.');
+        }
         const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
         this.practicumForm = {
           lab_id: '',
