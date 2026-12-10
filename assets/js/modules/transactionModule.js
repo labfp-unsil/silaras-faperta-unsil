@@ -167,49 +167,49 @@ export function createTransactionModule() {
 		  this.showToast(res.message || 'Serah terima Hari-H berhasil dicatat.', 'success');
 		  await this.loadWorkspaceBundle(true);
 		  await this.loadPublicHome();
-
-		  // Auto-upload PDF Penggunaan Bahan/Kimia (case-insensitive & status 'dispensed')
-		  if (normCat === 'USAGE' && typeof this.buildMaterialUsageDocPayload === 'function') {
-			try {
-			  const usageObj = (this.dashData?.usages || []).find((x) => x.usage_id === trxId);
-			  if (usageObj) {
-				const docPayload = await this.buildMaterialUsageDocPayload({
-				  ...usageObj,
-				  status: res?.status || usageObj.status || 'dispensed'
-				});
-				if (docPayload?.base64DataUrl) {
-				  await this.runGas('apiAttachUsageDocument', this.session.token, trxId, docPayload.base64DataUrl, docPayload.fileName);
-				  await this.loadWorkspaceBundle(true);
-				}
-			  }
-			} catch (docErr) {
-			  console.warn('Auto-upload PDF Penggunaan Bahan pasca Serah Terima Hari-H gagal:', docErr);
-			}
-		  }
-
-		  // Auto-upload PDF Peminjaman Alat saat selesai diserahkan pada Hari-H
-		  if (normCat === 'LOAN' && typeof this.buildEquipmentLoanDocPayload === 'function') {
-			try {
-			  const loanObj = (this.dashData?.loans || []).find((x) => x.loan_id === trxId);
-			  if (loanObj) {
-				const docPayload = await this.buildEquipmentLoanDocPayload({
-				  ...loanObj,
-				  status: res?.status || loanObj.status || 'borrowed'
-				});
-				if (docPayload?.base64DataUrl) {
-				  await this.runGas('apiAttachLoanDocument', this.session.token, trxId, docPayload.base64DataUrl, docPayload.fileName);
-				  await this.loadWorkspaceBundle(true);
-				}
-			  }
-			} catch (docErr) {
-			  console.warn('Auto-upload PDF Peminjaman Alat pasca Serah Terima Hari-H gagal:', docErr);
-			}
-		  }
+		  // Catatan: Dokumen PDF tidak di-generate saat Serah Terima Hari-H.
+		  // - LOAN: dokumen dibuat & diunggah saat Pengembalian / Dikembalikan.
+		  // - USAGE: dokumen dibuat & diunggah saat tombol Selesai diklik.
 		} else {
 		  this.showToast(res?.message || 'Gagal mencatat serah terima.', 'error');
 		}
 	  } catch (e) {
 		this.showToast(e?.message || 'Gagal mencatat serah terima.', 'error');
+	  }
+	},
+
+	// Selesaikan Penggunaan Bahan & Bahan Kimia (Sekaligus Generate & Upload PDF ke Drive)
+	async completeMaterialUsage(usageId) {
+	  if (!confirm('Tandai penggunaan bahan & bahan kimia ini sebagai Selesai dan buat dokumen arsip PDF?')) return;
+	  try {
+		const res = await this.runGas('apiCompleteMaterialUsage', this.session.token, usageId);
+		if (res?.success) {
+		  this.showToast(res.message || 'Penggunaan bahan telah diselesaikan.', 'success');
+		  await this.loadWorkspaceBundle(true);
+		  await this.loadPublicHome();
+
+		  if (typeof this.buildMaterialUsageDocPayload === 'function') {
+			try {
+			  const usageObj = (this.dashData?.usages || []).find((x) => x.usage_id === usageId);
+			  if (usageObj) {
+				const docPayload = await this.buildMaterialUsageDocPayload({
+				  ...usageObj,
+				  status: res?.status || 'completed'
+				});
+				if (docPayload?.base64DataUrl) {
+				  await this.runGas('apiAttachUsageDocument', this.session.token, usageId, docPayload.base64DataUrl, docPayload.fileName);
+				  await this.loadWorkspaceBundle(true);
+				}
+			  }
+			} catch (docErr) {
+			  console.warn('Auto-upload PDF Penggunaan Bahan saat Selesai gagal:', docErr);
+			}
+		  }
+		} else {
+		  this.showToast(res?.message || 'Gagal menyelesaikan penggunaan bahan.', 'error');
+		}
+	  } catch (e) {
+		this.showToast(e?.message || 'Gagal menyelesaikan penggunaan bahan.', 'error');
 	  }
 	},
 
@@ -804,8 +804,10 @@ export function createTransactionModule() {
               pic_email: this.session?.email || '',
               pic_nim_nip: this.session?.nim_nip || '-',
               created_at: new Date().toISOString(),
-              status: res?.status || 'approved'
+              status: res?.status || 'approved',
+              is_unified_practicum: true
             };
+            // 1. Generate & unggah Formulir Praktikum Terpadu sekaligus Dokumen Penggunaan Ruangan (status approved)
             const pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
             if (pdfDataUrl) {
               const attachRes = await this.runGas(
@@ -813,7 +815,7 @@ export function createTransactionModule() {
                 this.session.token,
                 createdPkgId,
                 pdfDataUrl,
-                `Formulir_Praktikum_Terpadu_${createdPkgId}.pdf`
+                `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`
               );
               driveArchived = Boolean(attachRes?.booking_doc_url);
             }
