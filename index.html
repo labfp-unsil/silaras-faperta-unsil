@@ -2617,19 +2617,19 @@
 			</div>
 
 			<div class="flex items-center justify-between pt-2 border-t border-slate-100">
-			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>1 Surat Pengajuan Praktikum Terpadu</b> untuk diverifikasi Laboran & disahkan Kepala Lab.</p>
+			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>1 Surat Pengajuan Praktikum Terpadu</b>.</p>
 			  <button type="button" @click="submitPracticum()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
 				<i class="fa-solid fa-paper-plane mr-1"></i> Ajukan Paket Praktikum (1 Dokumen)
 			  </button>
 			</div>
 		  </div>
 
-		  <!-- TABEL DAFTAR PENGAJUAN PRAKTIKUM TERPADU & TOMBOL AKSI LABORAN / KEPALA LAB -->
+		  <!-- TABEL DAFTAR PENGAJUAN PRAKTIKUM TERPADU & SERAH TERIMA HARI-H -->
 		  <div x-show="['pengajuan_praktikum', 'verifikasi'].includes(activeMenu)" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
 			<div class="px-5 py-3.5 bg-emerald-950 text-white flex flex-wrap items-center justify-between gap-2">
 			  <div>
 				<h4 class="text-xs font-bold uppercase tracking-wider">Pengajuan Praktikum Terpadu (Ruangan, Alat, Bahan/Kimia & Gudang/PO)</h4>
-				<p class="text-[11px] text-emerald-200/80">1 Dokumen utuh & 1 jalur persetujuan terpadu oleh Laboran dan Kepala Laboratorium</p>
+				<p class="text-[11px] text-emerald-200/80">1 Dokumen utuh bertanda tangan Pemohon • Validasi & pengurangan stok dilakukan saat Serah Terima Hari-H</p>
 			  </div>
 			  <span class="px-2.5 py-1 rounded-lg bg-emerald-900 text-lime-300 text-xs font-bold" x-text="practicumPackages().length + ' Pengajuan'"></span>
 			</div>
@@ -2642,7 +2642,7 @@
 					<th class="px-4 py-3">Jadwal</th>
 					<th class="px-4 py-3">Ringkasan Kebutuhan Terpadu</th>
 					<th class="px-4 py-3">Status</th>
-					<th class="px-4 py-3">Aksi (Pemohon, Laboran & Ka. Lab)</th>
+					<th class="px-4 py-3">Aksi & Serah Terima Hari-H</th>
 				  </tr>
 				</thead>
 				<tbody class="divide-y divide-slate-100">
