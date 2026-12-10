@@ -1654,17 +1654,29 @@ export function createDocGeneratorMixin() {
       if (!booking) return null;
       const returnDataUrl = Boolean(options?.returnDataUrl);
 
-      // Jika sudah ada arsip resmi di Google Drive dan user mengklik tombol unduh pada tabel
-      if (!returnDataUrl && booking.booking_doc_url) {
-        const directUrl = this.toDirectDriveDownloadUrl(booking.booking_doc_url);
+      // Jika sudah ada arsip resmi di Google Drive dan user mengklik tombol Dokumen Drive
+      if (!returnDataUrl && booking.booking_doc_url && /^https?:\/\//i.test(String(booking.booking_doc_url))) {
+        const rawUrl = String(booking.booking_doc_url).trim();
+        const idMatch = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const directUrl = idMatch && idMatch[1]
+          ? `https://drive.google.com/uc?export=download&id=${idMatch[1]}`
+          : rawUrl;
+
         const a = document.createElement('a');
         a.href = directUrl;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.download = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
+        a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+        }, 1500);
+
+        if (typeof this.showToast === 'function') {
+          this.showToast('Membuka / mengunduh Dokumen Praktikum Terpadu dari Google Drive...');
+        }
         return directUrl;
       }
 
@@ -1712,18 +1724,25 @@ export function createDocGeneratorMixin() {
       doc.text(`Pemohon / PJ     : ${booking.pic_name || '-'} (${booking.unit_prodi || '-'})`, marginX, 74);
       doc.text(`Dosen Pengampu   : ${booking.supervisor_name || '-'}`, marginX, 79);
 
-      let y = 85;
-      const cleanNote = String(booking.notes || '').trim();
-      if (cleanNote && !cleanNote.startsWith('{')) {
-        const noteLines = doc.splitTextToSize(`Catatan          : ${cleanNote}`, contentWidth);
-        doc.text(noteLines, marginX, y);
-        y += noteLines.length * 4.5 + 3;
+      let y = 84;
+      let parsedUserNote = '';
+      const rawNoteStr = String(booking.notes || '').trim();
+      if (rawNoteStr.startsWith('{')) {
+        try {
+          const parsedManifest = JSON.parse(rawNoteStr);
+          parsedUserNote = String(parsedManifest?.user_notes || '').trim();
+        } catch (_) {}
       } else {
-        y += 2;
+        parsedUserNote = rawNoteStr;
       }
+      const displayNote = parsedUserNote || '-';
+      const noteLines = doc.splitTextToSize(`Catatan          : ${displayNote}`, contentWidth);
+      doc.text(noteLines, marginX, y);
+      y += noteLines.length * 4.5 + 3;
 
-      const addSection = (title, head, body) => {
-        if (!body || body.length === 0) return;
+      const addSection = (title, head, body, alwaysShow = false) => {
+        const finalBody = Array.isArray(body) ? body : [];
+        if (finalBody.length === 0 && !alwaysShow) return;
         if (y + 24 > pageHeight - 16) {
           doc.addPage();
           y = 20;
@@ -1735,7 +1754,7 @@ export function createDocGeneratorMixin() {
           startY: y + 2,
           margin: { left: marginX, right: marginX },
           head: [head],
-          body,
+          body: finalBody,
           styles: { fontSize: 8.5, cellPadding: 2 },
           headStyles: { fillColor: [6, 78, 59], textColor: [255, 255, 255] }
         });
@@ -1753,10 +1772,14 @@ export function createDocGeneratorMixin() {
         ...(booking.material_items || []).map((m) => ({ ...m, cat: 'Bahan' })),
         ...(booking.chemical_items || []).map((c) => ({ ...c, cat: 'Bahan Kimia' }))
       ];
+      const sectionBBody = combinedLabMats.length > 0
+        ? combinedLabMats.map((it, i) => [i + 1, it.cat, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
+        : [['-', '-', 'Tidak ada penggunaan bahan / bahan kimia lab', '-', '-']];
       addSection(
         'B. Penggunaan Bahan & Bahan Kimia Laboratorium',
         ['No', 'Kategori', 'Nama Bahan', 'Jumlah', 'Satuan'],
-        combinedLabMats.map((it, i) => [i + 1, it.cat, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
+        sectionBBody,
+        true
       );
 
       const whItems = booking.warehouse_items || [];
@@ -1881,7 +1904,25 @@ export function createDocGeneratorMixin() {
         return base64DataUrl;
       }
 
-      // Jika diunduh manual & belum terarsip di Google Drive, otomatis arsipkan ke Drive juga
+      // Unduh file PDF ke perangkat pengguna terlebih dahulu menggunakan Blob URL (andal di semua browser)
+      try {
+        const pdfBlob = doc.output('blob');
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+          URL.revokeObjectURL(blobUrl);
+        }, 1500);
+      } catch (_) {
+        doc.save(fileName);
+      }
+
+      // Jika belum terarsip di Google Drive, unggah otomatis ke Drive di latar belakang
       if (booking.booking_id && this.session?.token && !booking.booking_doc_url) {
         try {
           const upRes = await this.runGas(
@@ -1893,13 +1934,15 @@ export function createDocGeneratorMixin() {
           );
           if (upRes?.booking_doc_url) {
             booking.booking_doc_url = upRes.booking_doc_url;
+            if (typeof this.showToast === 'function') {
+              this.showToast('Dokumen berhasil diunduh & diarsipkan ke Google Drive.');
+            }
           }
         } catch (e) {
           console.warn('Arsip PDF praktikum ke Drive saat unduh gagal:', e);
         }
       }
 
-      doc.save(fileName);
       return base64DataUrl;
     },
 	
