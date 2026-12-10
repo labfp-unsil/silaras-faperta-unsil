@@ -382,23 +382,42 @@ export function createDocGeneratorMixin() {
         const leftColX = marginX + contentWidth * 0.25;
         const rightColX = marginX + contentWidth * 0.75;
 
-        doc.setFont('times', 'normal');
-        doc.setFontSize(10.5);
-        doc.text('Mengetahui / Serah Terima,', leftColX, ttdTopY, { align: 'center' });
-        doc.text('Laboran / Kepala Lab', leftColX, ttdTopY + 4.6, { align: 'center' });
-
-        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, ttdTopY, { align: 'center' });
-        doc.text('Peminjam', rightColX, ttdTopY + 4.6, { align: 'center' });
-
         const handoverOfficerName = String(
           loan.handover_by || loan.approved_by || loan.verified_by || namaLaboran || approverName || '-'
         ).trim();
-        const handoverOfficerUser = allUsers.find((u) => u.full_name === handoverOfficerName) || {};
+        const knownOfficerList = [
+          ...allUsers,
+          ...(this.session?.user_id ? [this.session] : []),
+        ];
+        const handoverOfficerUser = knownOfficerList.find(
+          (u) => String(u.full_name || '').trim().toLowerCase() === handoverOfficerName.toLowerCase()
+        ) || {};
         const handoverOfficerEmail =
           handoverOfficerUser.email || verifierUser.email || approverUser.email || 'laboran.fp@unsil.ac.id';
         const isHandedOver = ['borrowed', 'return_requested', 'returned_partial', 'returned'].includes(
           String(statusDisplay)
         );
+
+        // Tentukan label jabatan mengetahui berdasarkan role akun yang mengklik tombol diterima/dikembalikan
+        const rawOfficerRole = String(loan.handover_role || handoverOfficerUser.role || '').trim().toLowerCase();
+        let handoverRoleLabel = 'Laboran / Kepala Lab';
+        if (rawOfficerRole.includes('kepala')) {
+          handoverRoleLabel = 'Kepala Laboratorium';
+        } else if (rawOfficerRole.includes('laboran')) {
+          handoverRoleLabel = 'Laboran';
+        } else if (labInfo.pic_name && handoverOfficerName.toLowerCase() === String(labInfo.pic_name).trim().toLowerCase()) {
+          handoverRoleLabel = 'Kepala Laboratorium';
+        } else if (labInfo.laboran_name && handoverOfficerName.toLowerCase() === String(labInfo.laboran_name).trim().toLowerCase()) {
+          handoverRoleLabel = 'Laboran';
+        }
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Mengetahui / Serah Terima,', leftColX, ttdTopY, { align: 'center' });
+        doc.text(handoverRoleLabel, leftColX, ttdTopY + 4.6, { align: 'center' });
+
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, ttdTopY, { align: 'center' });
+        doc.text('Peminjam', rightColX, ttdTopY + 4.6, { align: 'center' });
 
         const stampTopY = ttdTopY + headerTtdLines * 4.6 + 1.2;
 
