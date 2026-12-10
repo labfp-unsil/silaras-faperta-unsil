@@ -1653,33 +1653,55 @@ export function createDocGeneratorMixin() {
 	async generateUnifiedPraktikumPdf(booking, loan, usage, whReq) {
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageHeight = doc.internal.pageSize.getHeight();
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
-      doc.text('FORMULIR TERPADU KEGIATAN PRAKTIKUM & KEBUTUHAN LAB', 105, 16, { align: 'center' });
+      doc.text('FORMULIR PENGAJUAN PRAKTIKUM TERPADU', 105, 16, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      doc.text(`Ref: ${booking.booking_id} | Lab: ${booking.lab_id} | Tgl: ${booking.booking_date} (${booking.start_time}-${booking.end_time})`, 14, 24);
-      doc.text(`Mata Kuliah/Kegiatan: ${booking.activity_title} | Acara: ${booking.acara || '-'}`, 14, 29);
-      doc.text(`Pemohon: ${booking.pic_name} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 34);
+      doc.text(`Ref: ${booking.booking_id} | Lab: ${booking.lab_name || booking.lab_id} | Tgl: ${String(booking.booking_date || '').slice(0, 10)} (${booking.start_time}-${booking.end_time})`, 14, 24);
+      doc.text(`Mata Kuliah: ${booking.activity_title || '-'} | Acara: ${booking.acara || '-'}`, 14, 29);
+      doc.text(`Pemohon: ${booking.pic_name || '-'} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 34);
       let y = 41;
       const addSection = (title, head, body) => {
         if (!body || body.length === 0) return;
+        doc.setFont('helvetica', 'bold');
         doc.setFontSize(10);
         doc.text(title, 14, y);
         doc.autoTable({ startY: y + 2, head: [head], body, styles: { fontSize: 8 } });
         y = doc.lastAutoTable.finalY + 8;
       };
 
-      addSection('B. Peminjaman Alat Lab (' + (loan?.loan_id || '-') + ')',
+      addSection('A. Peminjaman Alat Lab (' + (loan?.loan_id || '-') + ')',
         ['No', 'Nama Alat', 'Jml', 'Kondisi Awal', 'Kondisi Kembali'],
         (loan?.items || []).map((it, i) => [i + 1, it.item_name || it.item_id, it.qty_requested, it.initial_condition || 'Baik', it.return_condition || '-'])
       );
-      addSection('C. Penggunaan Bahan & Bahan Kimia Lab (' + (usage?.usage_id || '-') + ')',
+      addSection('B. Penggunaan Bahan & Bahan Kimia Lab (' + (usage?.usage_id || '-') + ')',
         ['No', 'Kategori', 'Nama Bahan', 'Jml Diminta', 'Jml Realisasi'],
         (usage?.items || []).map((it, i) => [i + 1, it.category, it.item_name || it.item_id, it.qty_requested, it.qty_dispensed ?? '-'])
       );
-      addSection('D. Permintaan Barang Gudang & PO Bahan Segar (' + (whReq?.req_id || '-') + ' | Ref: ' + (whReq?.trx_out_id || '-') + ')',
+      addSection('C. Permintaan Barang Gudang & PO Bahan Segar (' + (whReq?.req_id || '-') + ' | Ref: ' + (whReq?.trx_out_id || '-') + ')',
         ['No', 'Kategori', 'Nama Barang', 'Diminta', 'Keputusan', 'Disetujui', 'Lot/ED'],
         (whReq?.items || []).map((it, i) => [i + 1, it.category, it.item_name, `${it.qty_requested} ${it.unit || ''}`, it.decision, it.qty_approved, it.batch_lot_ed || '-'])
       );
+
+      // Blok Tanda Tangan Tunggal: Hanya Pemohon / Penanggung Jawab
+      if (y + 38 > pageHeight - 14) {
+        doc.addPage();
+        y = 20;
+      }
+      const signX = 132;
+      const tglCetak = String(booking.booking_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(`Tasikmalaya, ${tglCetak}`, signX, y + 4);
+      doc.text('Pemohon / Penanggung Jawab,', signX, y + 9);
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(7.5);
+      doc.text('Ditandatangani secara elektronik (SILARAS)', signX, y + 19);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text(String(booking.pic_name || '-'), signX, y + 29);
 
       doc.save(`Dokumen_Terpadu_Praktikum_${booking.booking_id}.pdf`);
     },
