@@ -4008,9 +4008,9 @@
           <span class="text-slate-400 block text-[11px]">Status Paket</span>
           <span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold" x-text="practicumDetailModal.data?.status || '-'"></span>
         </div>
-        <div class="sm:col-span-2" x-show="practicumDetailModal.data?.notes">
+        <div class="sm:col-span-2">
           <span class="text-slate-400 block text-[11px]">Catatan Pemohon</span>
-          <span class="font-medium text-slate-800" x-text="practicumDetailModal.data?.notes"></span>
+          <span class="font-medium text-slate-800 whitespace-pre-line" x-text="practicumDetailModal.data?.notes || '-'"></span>
         </div>
       </div>
 
