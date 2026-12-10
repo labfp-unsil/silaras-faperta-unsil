@@ -122,9 +122,13 @@ export function createPublicModule() {
 
     getCalendarEventsForDate(dateStr) {
       const targetYMD = this.normalizeYMD(dateStr);
+      const seen = new Set();
       return (this.publicData.schedules || []).filter(s => {
         if (this.normalizeYMD(s.booking_date) !== targetYMD) return false;
         if (this.pubFilterLab && s.lab_id !== this.pubFilterLab) return false;
+        const key = `${s.lab_id}|${targetYMD}|${String(s.start_time || '').slice(0, 5)}|${String(s.end_time || '').slice(0, 5)}|${String(s.activity_title || '').trim().toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
         return true;
       }).sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')));
     },
