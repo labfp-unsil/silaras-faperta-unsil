@@ -2144,15 +2144,17 @@ export function createDocGeneratorMixin() {
       const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
       const fileName = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
 
-      // Sematkan tanda tangan kriptografi PAdES secara otomatis (baik untuk returnDataUrl maupun unduhan/arsip Drive)
+      // Jika dipanggil untuk kebutuhan upload/arsip ke backend (apiAttachPracticumDocument),
+      // kembalikan PDF mentah agar backend yang melakukan signing satu kali (mencegah double-signing)
+      if (returnDataUrl) {
+        return base64DataUrl;
+      }
+
+      // Sematkan tanda tangan kriptografi PAdES satu kali untuk file yang diunduh langsung ke perangkat user
       const signedDataUrl = await this.signGeneratedPdfDataUrl(
         base64DataUrl,
         `Formulir Pengajuan Praktikum Terpadu #${booking.booking_id || ''}`,
       );
-
-      if (returnDataUrl) {
-        return signedDataUrl;
-      }
 
       // Unduh file PDF bertanda tangan digital menggunakan Blob URL
       try {
@@ -2172,14 +2174,15 @@ export function createDocGeneratorMixin() {
         doc.save(fileName);
       }
 
-      // Jika belum terarsip di Google Drive, unggah otomatis PDF bertanda tangan digital ke Drive
+      // Jika belum terarsip di Google Drive, kirim base64DataUrl mentah ke backend
+      // (apiAttachPracticumDocument akan menandatanganinya satu kali sebelum upload ke Drive)
       if (booking.booking_id && this.session?.token && !booking.booking_doc_url) {
         try {
           const upRes = await this.runGas(
             'apiAttachPracticumDocument',
             this.session.token,
             booking.booking_id,
-            signedDataUrl,
+            base64DataUrl,
             fileName
           );
           if (upRes?.booking_doc_url) {
