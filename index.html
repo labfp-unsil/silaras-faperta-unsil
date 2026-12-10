@@ -574,14 +574,22 @@
 
       <!-- MODE 1: PEMINDAI KAMERA -->
       <div x-show="verifyModal.tab === 'camera'" class="space-y-3 mb-4">
-        <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[3/4] sm:aspect-[4/3] min-h-[340px] max-h-[65vh] flex items-center justify-center border-2 border-emerald-700">
-          <video id="silarasQrVideo" playsinline muted class="w-full h-full object-cover"></video>
+        <div @click="focusQrCamera($event)"
+             class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[3/4] max-h-[360px] mx-auto border-2 border-emerald-700/40 cursor-pointer select-none">
+          <video id="silarasQrVideo" class="w-full h-full object-cover" playsinline muted></video>
           <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-            <div class="w-56 h-56 sm:w-64 sm:h-64 border-2 border-lime-400 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
+            <div class="w-52 h-52 border-2 border-lime-400 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
           </div>
-          <span class="absolute bottom-3 px-3 py-1 rounded-full bg-black/70 text-lime-300 text-[11px] font-semibold">
-            Arahkan kamera ke QR Code pada stempel PDF
-          </span>
+          <!-- Indikator Cincin Tap-to-Focus -->
+          <div x-show="qrFocusPoint"
+               x-transition.opacity
+               :style="qrFocusPoint ? `left: ${qrFocusPoint.x}%; top: ${qrFocusPoint.y}%;` : ''"
+               class="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full border-2 border-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.9)] pointer-events-none animate-ping"></div>
+          <div class="absolute bottom-3 inset-x-0 text-center pointer-events-none">
+            <span class="px-3 py-1 rounded-full bg-black/75 text-white text-[11px] font-medium">
+              Arahkan ke QR Code • Ketuk layar untuk fokus
+            </span>
+          </div>
         </div>
       </div>
 
