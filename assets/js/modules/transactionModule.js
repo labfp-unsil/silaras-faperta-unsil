@@ -797,6 +797,7 @@ export function createTransactionModule() {
           createdBooking?.booking_id ||
           createdBooking?.id ||
           res?.id;
+		  
         // Otomatis generate PDF Penggunaan Ruangan / Praktikum Terpadu & unggah ke Google Drive
         let driveArchived = false;
         if (createdPkgId) {
