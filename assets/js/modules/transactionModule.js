@@ -60,7 +60,22 @@ export function createTransactionModule() {
 
     openPracticumDetailModal(pkg) {
       if (!pkg) return;
-      this.practicumDetailModal = { open: true, data: pkg };
+      let cleanNotes = String(pkg.notes || '').trim();
+      if (cleanNotes.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(cleanNotes);
+          cleanNotes = String(parsed?.user_notes || '').trim();
+        } catch (_) {
+          cleanNotes = '';
+        }
+      }
+      this.practicumDetailModal = {
+        open: true,
+        data: {
+          ...pkg,
+          notes: cleanNotes
+        }
+      };
     },
 
     // Filter daftar transaksi Ruangan (Non-Praktikum) vs Praktikum Terpadu
