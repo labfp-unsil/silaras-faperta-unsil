@@ -4278,7 +4278,7 @@
   </div>
 
   <!-- MODAL KATALOG BERGAMBAR (+ PILIH ITEM) -->
-  <div x-show="catalogPickerModal.open" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+  <div x-show="catalogPickerModal.open" x-cloak class="fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
@@ -4824,9 +4824,9 @@
         </template>
 
         <button type="button"
-                @click="const firstEq = editLoanModal.labEquipments[0]; if (firstEq) editLoanModal.items.push({ eq_inv_id: firstEq.eq_inv_id, item_id: firstEq.item_id, item_name: firstEq.item_name, search_text: firstEq.item_name + ' (Sisa: ' + firstEq.qty_available + ')', dropdown_open: false, qty_requested: 1, initial_condition: 'Baik' })"
+                @click="openCatalogPickerModal('Alat', editLoanModal.labId, 'edit_loan')"
                 class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 font-bold hover:bg-emerald-100">
-          <i class="fa-solid fa-plus mr-1"></i> Tambah Baris Alat
+          <i class="fa-solid fa-plus mr-1"></i> Tambah Alat
         </button>
 
       <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
