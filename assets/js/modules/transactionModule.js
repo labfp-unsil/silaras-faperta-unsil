@@ -1268,6 +1268,5 @@ export function createTransactionModule() {
             this.showToast(e.message, 'error');
           }
         }
-```[cite: 51]
   };
 }
