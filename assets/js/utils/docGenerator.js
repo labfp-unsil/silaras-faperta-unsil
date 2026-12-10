@@ -2064,7 +2064,6 @@ export function createDocGeneratorMixin() {
 
       return signedDataUrl;
     },
-```[cite: 50]
 	
   };
 }
