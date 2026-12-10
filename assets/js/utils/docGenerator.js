@@ -886,83 +886,150 @@ export function createDocGeneratorMixin() {
         doc.setTextColor(0, 0, 0);
       };
 
-      const colW = contentWidth / 3;
-      const col1X = marginX + colW * 0.5;
-      const col2X = marginX + colW * 1.5;
-      const col3X = marginX + colW * 2.5;
-      const stampBoxWidth = colW - 4;
+      const isPracticumBooking =
+        String(booking.activity_type || '').trim().toLowerCase() === 'praktikum' ||
+        Boolean(booking.linked_booking_id) ||
+        String(booking.purpose || '').includes('[Paket Praktikum');
 
-      doc.setFont('times', 'normal');
-      doc.setFontSize(10.5);
-      doc.text('Menyetujui,', col1X, y, { align: 'center' });
-      doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
-      doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
-
-      y += 4.8;
-      const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
-      doc.text(jabatanLines, col1X, y, { align: 'center' });
-      doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
-      doc.text('Penanggung Jawab', col3X, y, { align: 'center' });
-
-      const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
-      const stampTopY = y + headerHeight + 2.5;
       const stampAreaHeight = 20.5;
 
-      const approverName = String(booking.approved_by || namaPejabatPenyetuju).trim();
-      const approverUser = findUser(null, approverName);
-      const approverEmail = String(approverUser.email || 'kalab.fp@unsil.ac.id').trim();
-      const isKalabSigned = ['approved', 'approved_kalab', 'completed'].includes(statusDisplay);
+      if (isPracticumBooking) {
+        // Format 2 Penandatangan Khusus Peminjaman Ruangan Praktikum (Petugas Serah Terima Hari-H & Penanggung Jawab)
+        const leftColX = marginX + contentWidth * 0.25;
+        const rightColX = marginX + contentWidth * 0.75;
+        const stampBoxWidth = contentWidth / 3 - 2;
 
-      const verifierName = String(booking.verified_by || namaLaboran).trim();
-      const verifierUser = findUser(null, verifierName);
-      const verifierEmail = String(verifierUser.email || 'laboran.fp@unsil.ac.id').trim();
-      const isLaboranSigned = Boolean(booking.verified_by || booking.verified_at || isKalabSigned);
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Mengetahui / Serah Terima,', leftColX, y, { align: 'center' });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, y, { align: 'center' });
 
-      drawGoogleESignStamp({
-        centerX: col1X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: jabatanPenyetuju,
-        signerName: approverName,
-        signerEmail: approverEmail,
-        signedAt: booking.approved_at || booking.updated_at || booking.created_at,
-        isSigned: isKalabSigned,
-      });
+        y += 4.8;
+        doc.text('Laboran / Kepala Lab', leftColX, y, { align: 'center' });
+        doc.text('Penanggung Jawab', rightColX, y, { align: 'center' });
 
-      drawGoogleESignStamp({
-        centerX: col2X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: 'Laboran Pengelola',
-        signerName: verifierName,
-        signerEmail: verifierEmail,
-        signedAt: booking.verified_at || booking.approved_at || booking.created_at,
-        isSigned: isLaboranSigned,
-      });
+        const stampTopY = y + 4.8 + 2.5;
 
-      drawGoogleESignStamp({
-        centerX: col3X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: 'Penanggung Jawab',
-        signerName: namaPemohon,
-        signerEmail: emailPemohon,
-        signedAt: booking.created_at,
-        isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
-      });
+        const handoverOfficerName = String(
+          booking.handover_by || booking.approved_by || booking.verified_by || namaLaboran || namaPejabatPenyetuju
+        ).trim();
+        const handoverOfficerUser = findUser(null, handoverOfficerName);
+        const handoverOfficerEmail = String(handoverOfficerUser.email || 'laboran.fp@unsil.ac.id').trim();
+        const isHandedOver =
+          ['approved', 'approved_kalab', 'in_use', 'completed'].includes(String(statusDisplay)) ||
+          Boolean(booking.handover_by || booking.handover_at);
 
-      const nameY = stampTopY + stampAreaHeight + 3.2;
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
-      doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
-      doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+        drawGoogleESignStamp({
+          centerX: leftColX,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Petugas Serah Terima',
+          signerName: handoverOfficerName,
+          signerEmail: handoverOfficerEmail,
+          signedAt: booking.handover_at || booking.approved_at || booking.verified_at || booking.updated_at || booking.created_at,
+          isSigned: isHandedOver,
+        });
 
-      doc.setFont('times', 'italic');
-      doc.setFontSize(8.5);
-      doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+        drawGoogleESignStamp({
+          centerX: rightColX,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Penanggung Jawab',
+          signerName: namaPemohon,
+          signerEmail: emailPemohon,
+          signedAt: booking.created_at,
+          isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
+        });
+
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${handoverOfficerName} )`, leftColX, nameY, { align: 'center' });
+        doc.text(`( ${namaPemohon} )`, rightColX, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
+      } else {
+        // Format 3 Penandatangan untuk Peminjaman Ruangan Reguler
+        const colW = contentWidth / 3;
+        const col1X = marginX + colW * 0.5;
+        const col2X = marginX + colW * 1.5;
+        const col3X = marginX + colW * 2.5;
+        const stampBoxWidth = colW - 4;
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Menyetujui,', col1X, y, { align: 'center' });
+        doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
+
+        y += 4.8;
+        const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
+        doc.text(jabatanLines, col1X, y, { align: 'center' });
+        doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
+        doc.text('Penanggung Jawab', col3X, y, { align: 'center' });
+
+        const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
+        const stampTopY = y + headerHeight + 2.5;
+
+        const approverName = String(booking.approved_by || namaPejabatPenyetuju).trim();
+        const approverUser = findUser(null, approverName);
+        const approverEmail = String(approverUser.email || 'kalab.fp@unsil.ac.id').trim();
+        const isKalabSigned = ['approved', 'approved_kalab', 'completed'].includes(statusDisplay);
+
+        const verifierName = String(booking.verified_by || namaLaboran).trim();
+        const verifierUser = findUser(null, verifierName);
+        const verifierEmail = String(verifierUser.email || 'laboran.fp@unsil.ac.id').trim();
+        const isLaboranSigned = Boolean(booking.verified_by || booking.verified_at || isKalabSigned);
+
+        drawGoogleESignStamp({
+          centerX: col1X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: jabatanPenyetuju,
+          signerName: approverName,
+          signerEmail: approverEmail,
+          signedAt: booking.approved_at || booking.updated_at || booking.created_at,
+          isSigned: isKalabSigned,
+        });
+
+        drawGoogleESignStamp({
+          centerX: col2X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Laboran Pengelola',
+          signerName: verifierName,
+          signerEmail: verifierEmail,
+          signedAt: booking.verified_at || booking.approved_at || booking.created_at,
+          isSigned: isLaboranSigned,
+        });
+
+        drawGoogleESignStamp({
+          centerX: col3X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Penanggung Jawab',
+          signerName: namaPemohon,
+          signerEmail: emailPemohon,
+          signedAt: booking.created_at,
+          isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
+        });
+
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
+        doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
+        doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+      }
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
@@ -1347,28 +1414,6 @@ export function createDocGeneratorMixin() {
         doc.setTextColor(0, 0, 0);
       };
 
-      const colW = contentWidth / 3;
-      const col1X = marginX + colW * 0.5;
-      const col2X = marginX + colW * 1.5;
-      const col3X = marginX + colW * 2.5;
-      const stampBoxWidth = colW - 4;
-
-      doc.setFont('times', 'normal');
-      doc.setFontSize(10.5);
-      doc.text('Menyetujui,', col1X, y, { align: 'center' });
-      doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
-      doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
-
-      y += 4.8;
-      const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
-      doc.text(jabatanLines, col1X, y, { align: 'center' });
-      doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
-      doc.text('Pemohon Bahan', col3X, y, { align: 'center' });
-
-      const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
-      const stampTopY = y + headerHeight + 2.5;
-      const stampAreaHeight = 20.5;
-
       const approverName = usage.approved_by || namaPejabatPenyetuju;
       const approverUser = (this.adminData?.users || []).find((u) => u.full_name === approverName) || {};
       const approverEmail = approverUser.email || 'kalab.fp@unsil.ac.id';
@@ -1379,51 +1424,137 @@ export function createDocGeneratorMixin() {
       const verifierEmail = verifierUser.email || 'laboran.fp@unsil.ac.id';
       const isLaboranSigned = Boolean(usage.verified_by || usage.verified_at || isKalabSigned);
 
-      drawGoogleESignStamp({
-        centerX: col1X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: jabatanPenyetuju,
-        signerName: approverName,
-        signerEmail: approverEmail,
-        signedAt: usage.approved_at || usage.updated_at || usage.created_at,
-        isSigned: isKalabSigned,
-      });
+      const isPracticumUsage =
+        String(usage.activity_type || '').trim().toLowerCase() === 'praktikum' ||
+        Boolean(usage.linked_booking_id) ||
+        String(usage.purpose || '').includes('[Paket Praktikum');
 
-      drawGoogleESignStamp({
-        centerX: col2X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: 'Laboran Pengelola',
-        signerName: verifierName,
-        signerEmail: verifierEmail,
-        signedAt: usage.verified_at || usage.approved_at || usage.created_at,
-        isSigned: isLaboranSigned,
-      });
+      if (isPracticumUsage) {
+        // Format 2 Penandatangan Khusus Praktikum (Petugas Serah Terima Laboran/Ka. Lab & Pemohon Bahan)
+        const leftColX = marginX + contentWidth * 0.25;
+        const rightColX = marginX + contentWidth * 0.75;
+        const stampBoxWidth = 56;
 
-      drawGoogleESignStamp({
-        centerX: col3X,
-        topY: stampTopY,
-        boxWidth: stampBoxWidth,
-        roleLabel: 'Pemohon Bahan',
-        signerName: namaPemohon,
-        signerEmail: emailPemohon,
-        signedAt: usage.created_at,
-        isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
-      });
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Mengetahui / Serah Terima,', leftColX, y, { align: 'center' });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, y, { align: 'center' });
 
-      const nameY = stampTopY + stampAreaHeight + 3.2;
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
-      doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
-      doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+        y += 4.8;
+        doc.text('Laboran / Kepala Lab', leftColX, y, { align: 'center' });
+        doc.text('Pemohon Bahan', rightColX, y, { align: 'center' });
 
-      doc.setFont('times', 'italic');
-      doc.setFontSize(8.5);
-      doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+        const stampTopY = y + 4.8 + 2.5;
+        const stampAreaHeight = 20.5;
+
+        const officerName = String(
+          usage.dispensed_by || usage.approved_by || usage.verified_by || namaLaboran || approverName || '-'
+        ).trim();
+        const officerUser = (this.adminData?.users || []).find((u) => u.full_name === officerName) || {};
+        const officerEmail = officerUser.email || verifierEmail || approverEmail || 'laboran.fp@unsil.ac.id';
+        const isOfficerSigned = Boolean(isLaboranSigned || isKalabSigned);
+
+        drawGoogleESignStamp({
+          centerX: leftColX,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Petugas Serah Terima',
+          signerName: officerName,
+          signerEmail: officerEmail,
+          signedAt: usage.dispensed_at || usage.approved_at || usage.verified_at || usage.created_at,
+          isSigned: isOfficerSigned,
+        });
+
+        drawGoogleESignStamp({
+          centerX: rightColX,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Pemohon Bahan',
+          signerName: namaPemohon,
+          signerEmail: emailPemohon,
+          signedAt: usage.created_at,
+          isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
+        });
+
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${officerName} )`, leftColX, nameY, { align: 'center' });
+        doc.text(`( ${namaPemohon} )`, rightColX, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
+      } else {
+        const colW = contentWidth / 3;
+        const col1X = marginX + colW * 0.5;
+        const col2X = marginX + colW * 1.5;
+        const col3X = marginX + colW * 2.5;
+        const stampBoxWidth = colW - 4;
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Menyetujui,', col1X, y, { align: 'center' });
+        doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
+
+        y += 4.8;
+        const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
+        doc.text(jabatanLines, col1X, y, { align: 'center' });
+        doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
+        doc.text('Pemohon Bahan', col3X, y, { align: 'center' });
+
+        const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
+        const stampTopY = y + headerHeight + 2.5;
+        const stampAreaHeight = 20.5;
+
+        drawGoogleESignStamp({
+          centerX: col1X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: jabatanPenyetuju,
+          signerName: approverName,
+          signerEmail: approverEmail,
+          signedAt: usage.approved_at || usage.updated_at || usage.created_at,
+          isSigned: isKalabSigned,
+        });
+
+        drawGoogleESignStamp({
+          centerX: col2X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Laboran Pengelola',
+          signerName: verifierName,
+          signerEmail: verifierEmail,
+          signedAt: usage.verified_at || usage.approved_at || usage.created_at,
+          isSigned: isLaboranSigned,
+        });
+
+        drawGoogleESignStamp({
+          centerX: col3X,
+          topY: stampTopY,
+          boxWidth: stampBoxWidth,
+          roleLabel: 'Pemohon Bahan',
+          signerName: namaPemohon,
+          signerEmail: emailPemohon,
+          signedAt: usage.created_at,
+          isSigned: Boolean(namaPemohon && namaPemohon !== '-'),
+        });
+
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
+        doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
+        doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+      }
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
