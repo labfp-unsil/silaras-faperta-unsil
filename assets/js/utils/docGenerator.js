@@ -916,8 +916,8 @@ export function createDocGeneratorMixin() {
         const handoverOfficerUser = findUser(null, handoverOfficerName);
         const handoverOfficerEmail = String(handoverOfficerUser.email || 'laboran.fp@unsil.ac.id').trim();
         const isHandedOver =
-          ['approved', 'approved_kalab', 'in_use', 'completed'].includes(String(statusDisplay)) ||
-          Boolean(booking.handover_by || booking.handover_at);
+          ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(String(statusDisplay)) ||
+          Boolean(booking.handover_by || booking.handover_at || booking.verified_by || booking.verified_at);
 
         drawGoogleESignStamp({
           centerX: leftColX,
@@ -1299,11 +1299,19 @@ export function createDocGeneratorMixin() {
       doc.setLineWidth(0.3);
       doc.rect(marginX, y, contentWidth, rulesBoxH, 'FD');
 
+      const isPracticumUsageHeader =
+        String(usage.activity_type || '').trim().toLowerCase() === 'praktikum' ||
+        Boolean(usage.linked_booking_id) ||
+        String(usage.purpose || '').includes('[Paket Praktikum');
+
       doc.setFont('times', 'bold');
       doc.setFontSize(9.5);
       doc.text('Status Permohonan:', marginX + 3, y + 5);
       doc.setFont('times', 'normal');
-      doc.text(`DISETUJUI KEPALA LABORATORIUM (${statusDisplay})`, marginX + 34, y + 5);
+      const statusHeaderLabel = isPracticumUsageHeader
+        ? `SERAH TERIMA PRAKTIKUM (${statusDisplay})`
+        : `DISETUJUI ${jabatanPenyetuju.toUpperCase()} (${statusDisplay})`;
+      doc.text(statusHeaderLabel, marginX + 34, y + 5);
 
       const tataTertib = 'Pemohon wajib menggunakan Alat Pelindung Diri (APD) standar, membaca Lembar Data Keselamatan Bahan (MSDS/SDS) sebelum bekerja, menggunakan bahan sesuai takaran yang disetujui, serta menangani sisa bahan/limbah kimia sesuai prosedur K3 laboratorium.';
       const wrappedRules = doc.splitTextToSize(tataTertib, contentWidth - 6);
