@@ -364,87 +364,151 @@ export function createDocGeneratorMixin() {
       sy += 4.8;
       doc.text(wrappedStatus, marginX + 3, sy);
 
-      // Gambar 3 kolom tanda tangan (utuh dalam 1 halaman)
-      const ttdTopY = y + statusBoxHeight + 7;
-      const colW = contentWidth / 3;
-      const col1X = marginX + colW * 0.5;
-      const col2X = marginX + colW * 1.5;
-      const col3X = marginX + colW * 2.5;
-
-      doc.setFont('times', 'normal');
-      doc.setFontSize(10.5);
-
-      // Kolom 1: Pejabat Penyetuju
-      doc.text('Menyetujui,', col1X, ttdTopY, { align: 'center' });
-      doc.text(jabatanLines, col1X, ttdTopY + 4.6, { align: 'center' });
-
-      // Kolom 2: Laboran Pengelola
-      doc.text('Mengetahui / Verifikasi,', col2X, ttdTopY, { align: 'center' });
-      doc.text('Laboran Pengelola', col2X, ttdTopY + 4.6, { align: 'center' });
-
-      // Kolom 3: Peminjam
-      doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, ttdTopY, { align: 'center' });
-      doc.text('Peminjam', col3X, ttdTopY + 4.6, { align: 'center' });
-
-      // Cari data email Google verifikator & penyetuju dari daftar users jika tersedia
       const allUsers = this.adminData?.users || [];
       const approverName = loan.approved_by || loan.wd_approved_by || namaPejabatPenyetuju;
       const approverUser = allUsers.find((u) => u.full_name === approverName) || {};
       const verifierName = loan.verified_by || namaLaboran;
       const verifierUser = allUsers.find((u) => u.full_name === verifierName) || {};
 
-      const isApprovedSigned = ['approved', 'approved_kalab', 'borrowed', 'return_requested', 'returned_partial', 'returned'].includes(String(statusDisplay));
-      const isVerifiedSigned = Boolean(loan.verified_by || loan.verified_at || isApprovedSigned);
-      const isBorrowerSigned = true;
+      const isPracticumLoan =
+        String(loan.activity_type || '').trim() === 'Praktikum' ||
+        Boolean(loan.linked_booking_id) ||
+        String(loan.purpose || '').includes('[Paket Praktikum');
 
-      const stampTopY = ttdTopY + headerTtdLines * 4.6 + 1.2;
+      const ttdTopY = y + statusBoxHeight + 7;
 
-      // Stempel E-Signature Kolom 1 (Kepala Lab / WD)
-      drawDigitalSignatureStamp({
-        centerX: col1X,
-        topY: stampTopY,
-        signerName: approverName,
-        signerRole: jabatanPenyetuju,
-        signerEmail: approverUser.email || labInfo.pic_email || 'kalab.fp@unsil.ac.id',
-        signedAt: loan.approved_at || loan.handover_at || loan.updated_at,
-        isSigned: isApprovedSigned,
-      });
+      if (isPracticumLoan) {
+        // Format 2 Penandatangan Khusus Peminjaman Alat Praktikum (Petugas Serah Terima Hari-H & Peminjam)
+        const leftColX = marginX + contentWidth * 0.25;
+        const rightColX = marginX + contentWidth * 0.75;
 
-      // Stempel E-Signature Kolom 2 (Laboran)
-      drawDigitalSignatureStamp({
-        centerX: col2X,
-        topY: stampTopY,
-        signerName: verifierName,
-        signerRole: 'Laboran Pengelola',
-        signerEmail: verifierUser.email || 'laboran.fp@unsil.ac.id',
-        signedAt: loan.verified_at || loan.approved_at || loan.created_at,
-        isSigned: isVerifiedSigned,
-      });
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Mengetahui / Serah Terima,', leftColX, ttdTopY, { align: 'center' });
+        doc.text('Laboran / Kepala Lab', leftColX, ttdTopY + 4.6, { align: 'center' });
 
-      // Stempel E-Signature Kolom 3 (Peminjam)
-      drawDigitalSignatureStamp({
-        centerX: col3X,
-        topY: stampTopY,
-        signerName: namaPeminjam,
-        signerRole: 'Peminjam',
-        signerEmail: emailPeminjam,
-        signedAt: loan.created_at,
-        isSigned: isBorrowerSigned,
-      });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, ttdTopY, { align: 'center' });
+        doc.text('Peminjam', rightColX, ttdTopY + 4.6, { align: 'center' });
 
-      // Baris Nama & Keterangan di bawah stempel QR
-      const nameY = stampTopY + stampAreaHeight + 3.2;
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
-      doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
-      doc.text(`( ${namaPeminjam} )`, col3X, nameY, { align: 'center' });
+        const handoverOfficerName = String(
+          loan.handover_by || loan.approved_by || loan.verified_by || namaLaboran || approverName || '-'
+        ).trim();
+        const handoverOfficerUser = allUsers.find((u) => u.full_name === handoverOfficerName) || {};
+        const handoverOfficerEmail =
+          handoverOfficerUser.email || verifierUser.email || approverUser.email || 'laboran.fp@unsil.ac.id';
+        const isHandedOver = ['borrowed', 'return_requested', 'returned_partial', 'returned'].includes(
+          String(statusDisplay)
+        );
 
-      doc.setFont('times', 'italic');
-      doc.setFontSize(8.5);
-      doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
-      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+        const stampTopY = ttdTopY + headerTtdLines * 4.6 + 1.2;
+
+        // Stempel E-Signature Kolom Kiri (Petugas Serah Terima Hari-H)
+        drawDigitalSignatureStamp({
+          centerX: leftColX,
+          topY: stampTopY,
+          signerName: handoverOfficerName,
+          signerRole: 'Petugas Serah Terima',
+          signerEmail: handoverOfficerEmail,
+          signedAt: loan.handover_at || loan.approved_at || loan.verified_at,
+          isSigned: isHandedOver,
+        });
+
+        // Stempel E-Signature Kolom Kanan (Peminjam)
+        drawDigitalSignatureStamp({
+          centerX: rightColX,
+          topY: stampTopY,
+          signerName: namaPeminjam,
+          signerRole: 'Peminjam',
+          signerEmail: emailPeminjam,
+          signedAt: loan.created_at,
+          isSigned: true,
+        });
+
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${handoverOfficerName} )`, leftColX, nameY, { align: 'center' });
+        doc.text(`( ${namaPeminjam} )`, rightColX, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
+      } else {
+        // Gambar 3 kolom tanda tangan untuk Peminjaman Reguler (utuh dalam 1 halaman)
+        const colW = contentWidth / 3;
+        const col1X = marginX + colW * 0.5;
+        const col2X = marginX + colW * 1.5;
+        const col3X = marginX + colW * 2.5;
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.5);
+
+        // Kolom 1: Pejabat Penyetuju
+        doc.text('Menyetujui,', col1X, ttdTopY, { align: 'center' });
+        doc.text(jabatanLines, col1X, ttdTopY + 4.6, { align: 'center' });
+
+        // Kolom 2: Laboran Pengelola
+        doc.text('Mengetahui / Verifikasi,', col2X, ttdTopY, { align: 'center' });
+        doc.text('Laboran Pengelola', col2X, ttdTopY + 4.6, { align: 'center' });
+
+        // Kolom 3: Peminjam
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, ttdTopY, { align: 'center' });
+        doc.text('Peminjam', col3X, ttdTopY + 4.6, { align: 'center' });
+
+        const isApprovedSigned = ['approved', 'approved_kalab', 'borrowed', 'return_requested', 'returned_partial', 'returned'].includes(String(statusDisplay));
+        const isVerifiedSigned = Boolean(loan.verified_by || loan.verified_at || isApprovedSigned);
+        const isBorrowerSigned = true;
+
+        const stampTopY = ttdTopY + headerTtdLines * 4.6 + 1.2;
+
+        // Stempel E-Signature Kolom 1 (Kepala Lab / WD)
+        drawDigitalSignatureStamp({
+          centerX: col1X,
+          topY: stampTopY,
+          signerName: approverName,
+          signerRole: jabatanPenyetuju,
+          signerEmail: approverUser.email || labInfo.pic_email || 'kalab.fp@unsil.ac.id',
+          signedAt: loan.approved_at || loan.handover_at || loan.updated_at,
+          isSigned: isApprovedSigned,
+        });
+
+        // Stempel E-Signature Kolom 2 (Laboran)
+        drawDigitalSignatureStamp({
+          centerX: col2X,
+          topY: stampTopY,
+          signerName: verifierName,
+          signerRole: 'Laboran Pengelola',
+          signerEmail: verifierUser.email || 'laboran.fp@unsil.ac.id',
+          signedAt: loan.verified_at || loan.approved_at || loan.created_at,
+          isSigned: isVerifiedSigned,
+        });
+
+        // Stempel E-Signature Kolom 3 (Peminjam)
+        drawDigitalSignatureStamp({
+          centerX: col3X,
+          topY: stampTopY,
+          signerName: namaPeminjam,
+          signerRole: 'Peminjam',
+          signerEmail: emailPeminjam,
+          signedAt: loan.created_at,
+          isSigned: isBorrowerSigned,
+        });
+
+        // Baris Nama & Keterangan di bawah stempel QR
+        const nameY = stampTopY + stampAreaHeight + 3.2;
+        doc.setFont('times', 'bold');
+        doc.setFontSize(10);
+        doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
+        doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
+        doc.text(`( ${namaPeminjam} )`, col3X, nameY, { align: 'center' });
+
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+      }
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
@@ -1949,15 +2013,15 @@ export function createDocGeneratorMixin() {
       const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
       const fileName = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
 
-      if (returnDataUrl) {
-        return base64DataUrl;
-      }
-
-      // Sematkan tanda tangan kriptografi PAdES sebelum diunduh ke perangkat
+      // Sematkan tanda tangan kriptografi PAdES secara otomatis (baik untuk returnDataUrl maupun unduhan/arsip Drive)
       const signedDataUrl = await this.signGeneratedPdfDataUrl(
         base64DataUrl,
         `Formulir Pengajuan Praktikum Terpadu #${booking.booking_id || ''}`,
       );
+
+      if (returnDataUrl) {
+        return signedDataUrl;
+      }
 
       // Unduh file PDF bertanda tangan digital menggunakan Blob URL
       try {
@@ -1977,14 +2041,14 @@ export function createDocGeneratorMixin() {
         doc.save(fileName);
       }
 
-      // Jika belum terarsip di Google Drive, unggah otomatis ke Drive
+      // Jika belum terarsip di Google Drive, unggah otomatis PDF bertanda tangan digital ke Drive
       if (booking.booking_id && this.session?.token && !booking.booking_doc_url) {
         try {
           const upRes = await this.runGas(
             'apiAttachPracticumDocument',
             this.session.token,
             booking.booking_id,
-            base64DataUrl,
+            signedDataUrl,
             fileName
           );
           if (upRes?.booking_doc_url) {
@@ -2000,6 +2064,7 @@ export function createDocGeneratorMixin() {
 
       return signedDataUrl;
     },
+```[cite: 50]
 	
   };
 }
