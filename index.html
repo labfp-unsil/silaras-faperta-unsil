@@ -3088,45 +3088,98 @@
                         <td class="px-3 py-2 font-bold" x-text="u.status"></td>
                         <td class="px-3 py-2 text-[11px] text-slate-600 max-w-[200px]" x-text="getTransactionNotes(u)"></td>
                         <td class="px-3 py-2 space-x-1 space-y-1">
-                          <button type="button" x-show="u.status === 'pending_verification' && hasRole('Laboran')"
-                                  @click="processStep('usage', u.usage_id, 'verify_laboran')"
-                                  class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
-                            Verifikasi Laboran
-                          </button>
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && canApproveKalab()"
-                                  @click="processStep('usage', u.usage_id, 'approve_kalab')"
-                                  class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-check-double mr-1"></i>Setujui (Ka. Lab)
-                          </button>
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && (hasRole('Laboran') || canApproveKalab())"
-                                  @click="processStep('usage', u.usage_id, 'reject')"
-                                  class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
-                            Tolak
-                          </button>
+                          <!-- A. KHUSUS PENGGUNAAN BAHAN/KIMIA OTOMATIS DARI PENGAJUAN PRAKTIKUM TERPADU -->
+                          <template x-if="isPracticumUsageRecord(u)">
+                            <div class="inline-flex flex-wrap gap-1">
+                              <!-- 1. Serah Terima Hari-H (Laboran / Ka. Lab saat status 'booking') -->
+                              <button type="button"
+                                      x-show="u.status === 'booking' && (canVerifyLaboran() || canApproveKalab())"
+                                      @click="executeLabHandover('usage', u.usage_id)"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-handshake mr-1"></i>Serah Terima Hari-H
+                              </button>
 
-                          <!-- Aksi User Pemohon: Batalkan (saat diajukan / diverifikasi laboran) -->
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && u.user_id === session?.user_id"
-                                  @click="cancelTransaction('usage', u.usage_id)"
-                                  class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
-                            Batalkan
-                          </button>
+                              <!-- 2. Tolak (Laboran / Ka. Lab saat status 'booking') -->
+                              <button type="button"
+                                      x-show="u.status === 'booking' && (canVerifyLaboran() || canApproveKalab())"
+                                      @click="processStep('usage', u.usage_id, 'reject')"
+                                      class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
+                                Tolak
+                              </button>
 
-                          <!-- Unduh / Buka Arsip Dokumen Penggunaan Bahan & Bahan Kimia dari Google Drive -->
-                          <button type="button" x-show="['approved','approved_kalab','dispensed','completed'].includes(u.status)"
-                                  @click.stop.prevent="generateMaterialUsageDoc(u)"
-                                  :title="u.usage_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Bahan & Bahan Kimia (.pdf)'"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
-                            <i class="fa-brands fa-google-drive mr-1" x-show="u.usage_doc_url"></i>
-                            <i class="fa-solid fa-file-pdf mr-1" x-show="!u.usage_doc_url"></i>
-                            <span x-text="u.usage_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
-                          </button>
+                              <!-- 3. Batalkan (Pemohon saat status 'booking') -->
+                              <button type="button"
+                                      x-show="u.status === 'booking' && u.user_id === session?.user_id"
+                                      @click="cancelTransaction('usage', u.usage_id)"
+                                      class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
+                                Batalkan
+                              </button>
 
-                          <!-- Khusus Super Admin: Hapus Data -->
-                          <button type="button" x-show="isSuperAdmin()"
-                                  @click="deleteTransaction('usage', u.usage_id)"
-                                  class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-trash mr-1"></i>Hapus Data
-                          </button>
+                              <!-- 4. Dokumen baru dibuat/diunduh saat Serah Terima / Selesai -->
+                              <button type="button"
+                                      x-show="['approved','approved_kalab','dispensed','completed'].includes(u.status) || u.usage_doc_url"
+                                      @click.stop.prevent="generateMaterialUsageDoc(u)"
+                                      :title="u.usage_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Bahan & Bahan Kimia (.pdf)'"
+                                      class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                                <i class="fa-brands fa-google-drive mr-1" x-show="u.usage_doc_url"></i>
+                                <i class="fa-solid fa-file-pdf mr-1" x-show="!u.usage_doc_url"></i>
+                                <span x-text="u.usage_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                              </button>
+
+                              <!-- 5. Hapus Data (Super Admin) -->
+                              <button type="button"
+                                      x-show="isSuperAdmin()"
+                                      @click="deleteTransaction('usage', u.usage_id)"
+                                      class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus Data
+                              </button>
+                            </div>
+                          </template>
+
+                          <!-- B. PENGGUNAAN BAHAN & KIMIA REGULER (NON-PRAKTIKUM TERPADU) -->
+                          <template x-if="!isPracticumUsageRecord(u)">
+                            <div class="inline-flex flex-wrap gap-1">
+                              <button type="button" x-show="u.status === 'pending_verification' && hasRole('Laboran')"
+                                      @click="processStep('usage', u.usage_id, 'verify_laboran')"
+                                      class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
+                                Verifikasi Laboran
+                              </button>
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && canApproveKalab()"
+                                      @click="processStep('usage', u.usage_id, 'approve_kalab')"
+                                      class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-check-double mr-1"></i>Setujui (Ka. Lab)
+                              </button>
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && (hasRole('Laboran') || canApproveKalab())"
+                                      @click="processStep('usage', u.usage_id, 'reject')"
+                                      class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
+                                Tolak
+                              </button>
+
+                              <!-- Aksi User Pemohon: Batalkan (saat diajukan / diverifikasi laboran) -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(u.status) && u.user_id === session?.user_id"
+                                      @click="cancelTransaction('usage', u.usage_id)"
+                                      class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
+                                Batalkan
+                              </button>
+
+                              <!-- Unduh / Buka Arsip Dokumen Penggunaan Bahan & Bahan Kimia dari Google Drive -->
+                              <button type="button" x-show="['approved','approved_kalab','dispensed','completed'].includes(u.status)"
+                                      @click.stop.prevent="generateMaterialUsageDoc(u)"
+                                      :title="u.usage_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Penggunaan Bahan & Bahan Kimia (.pdf)'"
+                                      class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                                <i class="fa-brands fa-google-drive mr-1" x-show="u.usage_doc_url"></i>
+                                <i class="fa-solid fa-file-pdf mr-1" x-show="!u.usage_doc_url"></i>
+                                <span x-text="u.usage_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                              </button>
+
+                              <!-- Khusus Super Admin: Hapus Data -->
+                              <button type="button" x-show="isSuperAdmin()"
+                                      @click="deleteTransaction('usage', u.usage_id)"
+                                      class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus Data
+                              </button>
+                            </div>
+                          </template>
                         </td>
                       </tr>
                     </template>
