@@ -161,20 +161,21 @@ export function createTransactionModule() {
 	// Tombol eksekusi Laboran Hari-H
 	async executeLabHandover(trxCat, trxId, actualItems = null) {
 	  try {
-		const res = await this.runGas('apiExecuteLabHandover', this.session.token, trxCat, trxId, actualItems);
+		const normCat = String(trxCat || '').trim().toUpperCase();
+		const res = await this.runGas('apiExecuteLabHandover', this.session.token, normCat, trxId, actualItems);
 		if (res?.success) {
 		  this.showToast(res.message || 'Serah terima Hari-H berhasil dicatat.', 'success');
 		  await this.loadWorkspaceBundle(true);
 		  await this.loadPublicHome();
 
-		  // Auto-upload PDF Penggunaan Bahan/Kimia saat selesai diserahkan pada Hari-H
-		  if (trxCat === 'usage' && typeof this.buildMaterialUsageDocPayload === 'function') {
+		  // Auto-upload PDF Penggunaan Bahan/Kimia (case-insensitive & status 'dispensed')
+		  if (normCat === 'USAGE' && typeof this.buildMaterialUsageDocPayload === 'function') {
 			try {
 			  const usageObj = (this.dashData?.usages || []).find((x) => x.usage_id === trxId);
 			  if (usageObj) {
 				const docPayload = await this.buildMaterialUsageDocPayload({
 				  ...usageObj,
-				  status: res?.status || usageObj.status || 'completed'
+				  status: res?.status || usageObj.status || 'dispensed'
 				});
 				if (docPayload?.base64DataUrl) {
 				  await this.runGas('apiAttachUsageDocument', this.session.token, trxId, docPayload.base64DataUrl, docPayload.fileName);
@@ -183,6 +184,25 @@ export function createTransactionModule() {
 			  }
 			} catch (docErr) {
 			  console.warn('Auto-upload PDF Penggunaan Bahan pasca Serah Terima Hari-H gagal:', docErr);
+			}
+		  }
+
+		  // Auto-upload PDF Peminjaman Alat saat selesai diserahkan pada Hari-H
+		  if (normCat === 'LOAN' && typeof this.buildEquipmentLoanDocPayload === 'function') {
+			try {
+			  const loanObj = (this.dashData?.loans || []).find((x) => x.loan_id === trxId);
+			  if (loanObj) {
+				const docPayload = await this.buildEquipmentLoanDocPayload({
+				  ...loanObj,
+				  status: res?.status || loanObj.status || 'borrowed'
+				});
+				if (docPayload?.base64DataUrl) {
+				  await this.runGas('apiAttachLoanDocument', this.session.token, trxId, docPayload.base64DataUrl, docPayload.fileName);
+				  await this.loadWorkspaceBundle(true);
+				}
+			  }
+			} catch (docErr) {
+			  console.warn('Auto-upload PDF Peminjaman Alat pasca Serah Terima Hari-H gagal:', docErr);
 			}
 		  }
 		} else {
