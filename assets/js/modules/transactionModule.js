@@ -789,33 +789,49 @@ export function createTransactionModule() {
           unified_practicum: true
         };
         const res = await this.runGas('apiCreatePracticumPackage', this.session.token, payload);
-        const createdPkgId = res?.booking_id || res?.booking?.booking_id;
+        const createdBooking = res?.booking || {};
+        const createdPkgId = res?.booking_id || createdBooking?.booking_id;
 
-        // Otomatis generate PDF bertanda tangan QR & unggah ke folder Google Drive Practicum_Documents
+        // Otomatis generate PDF Penggunaan Ruangan / Praktikum Terpadu & unggah ke Google Drive
         let driveArchived = false;
         if (createdPkgId) {
           try {
             const labObj = (this.publicData?.labs || this.labs || []).find((l) => l.lab_id === payload.lab_id);
+            const nowIso = new Date().toISOString();
             const docRecord = {
+              ...createdBooking,
               ...payload,
               booking_id: createdPkgId,
-              lab_name: labObj?.lab_name || payload.lab_id,
-              pic_name: payload.pic_name || this.session?.full_name || '-',
-              pic_email: this.session?.email || '',
-              pic_nim_nip: this.session?.nim_nip || '-',
-              created_at: new Date().toISOString(),
-              status: res?.status || 'approved',
+              lab_name: labObj?.lab_name || createdBooking?.lab_name || payload.lab_id,
+              pic_name: payload.pic_name || createdBooking?.pic_name || this.session?.full_name || '-',
+              pic_email: this.session?.email || createdBooking?.pic_email || '',
+              pic_nim_nip: payload.pic_nim_nip || createdBooking?.pic_nim_nip || this.session?.nim_nip || '-',
+              created_at: createdBooking?.created_at || nowIso,
+              approved_by: createdBooking?.approved_by || `${this.session?.full_name || 'Pemohon'} (Pemohon)`,
+              approved_at: createdBooking?.approved_at || nowIso,
+              status: res?.status || createdBooking?.status || 'booked',
               is_unified_practicum: true
             };
-            // 1. Generate & unggah Formulir Praktikum Terpadu sekaligus Dokumen Penggunaan Ruangan (status approved)
-            const pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
+
+            let pdfDataUrl = null;
+            let pdfFileName = `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`;
+
+            if (typeof this.generateUnifiedPraktikumPdf === 'function') {
+              pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
+            }
+            if (!pdfDataUrl && typeof this.buildRoomBookingDocPayload === 'function') {
+              const fallbackDoc = await this.buildRoomBookingDocPayload(docRecord);
+              pdfDataUrl = fallbackDoc?.base64DataUrl || null;
+              if (fallbackDoc?.fileName) pdfFileName = fallbackDoc.fileName;
+            }
+
             if (pdfDataUrl) {
               const attachRes = await this.runGas(
                 'apiAttachPracticumDocument',
                 this.session.token,
                 createdPkgId,
                 pdfDataUrl,
-                `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`
+                pdfFileName
               );
               driveArchived = Boolean(attachRes?.booking_doc_url);
             }
