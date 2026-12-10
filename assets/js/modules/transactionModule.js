@@ -104,6 +104,22 @@ export function createTransactionModule() {
       return this.hasRole('Laboran') || this.isSuperAdmin();
     },
 
+    isPracticumLoanRecord(loan) {
+      if (!loan) return false;
+      return Boolean(
+        loan.linked_booking_id ||
+        String(loan.activity_type || '').toLowerCase() === 'praktikum' ||
+        String(loan.purpose || '').includes('[Paket Praktikum')
+      );
+    },
+
+    openAddPracticumLoanItemModal(loan) {
+      if (!loan) return;
+      if (typeof this.openEditLoanItemsModal === 'function') {
+        this.openEditLoanItemsModal(loan);
+      }
+    },
+
     onBookingActivityTypeChange() {
       if (this.bookingForm.activity_type === 'Praktikum') {
         this.bookingForm.activity_type = '';
