@@ -2066,82 +2066,186 @@ export function createDocGeneratorMixin() {
         return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).toUpperCase().padStart(12, '0');
       };
 
-      // Blok Tanda Tangan Elektronik dengan Barcode QR (Pemohon / Penanggung Jawab)
-      if (y + 48 > pageHeight - 14) {
+      // Blok Tanda Tangan Elektronik 2 Penandatangan (Laboran / Kepala Lab & Pemohon / Penanggung Jawab)
+      if (y + 50 > pageHeight - 14) {
         doc.addPage();
         y = 20;
       }
 
-      const signerName = String(booking.pic_name || this.session?.full_name || '-');
+      const knownUsers = [
+        ...(this.adminData?.users || []),
+        ...(this.session?.user_id ? [this.session] : []),
+      ];
+      const findUser = (uid, name) => {
+        const cleanName = String(name || '').trim().toLowerCase();
+        return knownUsers.find(
+          (u) => (uid && u.user_id === uid) || (cleanName && String(u.full_name || '').trim().toLowerCase() === cleanName)
+        ) || {};
+      };
+
+      const allLabs = [
+        ...(this.dashData?.laboratories || []),
+        ...(this.adminData?.labs || []),
+        ...(this.publicData?.labs || []),
+      ];
+      const namaLabDoc = booking.lab_name || booking.lab_id || '';
+      const labInfo = allLabs.find((lb) => lb.lab_id === booking.lab_id || lb.lab_name === namaLabDoc) || {};
+      const defaultLaboran = (labInfo.laboran_name && String(labInfo.laboran_name).trim())
+        ? String(labInfo.laboran_name).trim()
+        : '';
+      const defaultKalab = (labInfo.pic_name && String(labInfo.pic_name).trim())
+        ? String(labInfo.pic_name).trim()
+        : '';
+
+      const formatSignTimestamp = (isoStr) => {
+        const d = isoStr ? new Date(isoStr) : new Date();
+        if (Number.isNaN(d.getTime())) return String(isoStr || '-').slice(0, 16);
+        return d.toLocaleString('id-ID', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      };
+
+      const normDocId = String(booking.booking_id || '').trim().toUpperCase();
+      const tglSurat = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const stampW = 56;
+      const stampH = 20;
+
+      const drawPraktikumESignStamp = ({ centerX, topY, roleLabel, signerName, signerEmail, signedAt, isSigned }) => {
+        const boxX = centerX - stampW / 2;
+        const boxY = topY;
+
+        if (!isSigned) {
+          doc.setDrawColor(160, 160, 160);
+          doc.setLineDashPattern([1.2, 1.2], 0);
+          doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'S');
+          doc.setLineDashPattern([], 0);
+          doc.setFont('times', 'italic');
+          doc.setFontSize(8.5);
+          doc.setTextColor(120, 120, 120);
+          doc.text('Menunggu Tanda Tangan', centerX, boxY + 9, { align: 'center' });
+          doc.text('Elektronik Terverifikasi', centerX, boxY + 13.2, { align: 'center' });
+          doc.setTextColor(0, 0, 0);
+          return;
+        }
+
+        const sigHash = computeDocDigest(
+          `${normDocId}|${String(roleLabel).trim().toLowerCase()}|${String(signerName).trim().toLowerCase()}|${String(signerEmail).trim().toLowerCase()}`
+        );
+        const verifyUrl = new URL(window.location.origin + window.location.pathname);
+        verifyUrl.searchParams.set('verify_doc', normDocId);
+        verifyUrl.searchParams.set('sig', sigHash.slice(0, 10));
+        const qrImg = buildQrDataUrl(verifyUrl.toString());
+
+        doc.setDrawColor(16, 122, 87);
+        doc.setFillColor(244, 251, 248);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'FD');
+
+        const qrSize = 16.8;
+        if (qrImg) {
+          doc.addImage(qrImg, 'PNG', boxX + 1.5, boxY + 1.6, qrSize, qrSize);
+        }
+
+        const textX = boxX + qrSize + 2.8;
+        const maxTextW = stampW - qrSize - 4.2;
+
+        doc.setTextColor(12, 95, 68);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.2);
+        doc.text('E-SIGNED VIA GOOGLE', textX, boxY + 4.3);
+
+        doc.setTextColor(30, 41, 59);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.5);
+        const emailLines = doc.splitTextToSize(String(signerEmail || '-'), maxTextW);
+        doc.text(emailLines.slice(0, 2), textX, boxY + 7.6);
+
+        doc.setTextColor(71, 85, 105);
+        doc.setFontSize(5.3);
+        doc.text(`Wkt: ${formatSignTimestamp(signedAt)}`, textX, boxY + 14.0);
+        doc.setFont('courier', 'bold');
+        doc.text(`ID:${sigHash.slice(0, 10)}`, textX, boxY + 17.5);
+        doc.setTextColor(0, 0, 0);
+      };
+
+      // Data Penandatangan Kiri: Laboran / Kepala Lab (Petugas Serah Terima / Verifikasi)
+      const officerName = String(
+        booking.handover_by || booking.approved_by || booking.verified_by || defaultLaboran || defaultKalab || '........................................'
+      ).trim();
+      const officerUser = findUser(null, officerName);
+      const officerEmail = String(officerUser.email || labInfo.pic_email || 'laboran.fp@unsil.ac.id').trim();
+      const statusNorm = String(booking.status || '').trim().toLowerCase();
+      const isOfficerSigned =
+        ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(statusNorm) ||
+        Boolean(booking.handover_by || booking.handover_at || booking.approved_by || booking.approved_at || booking.verified_by || booking.verified_at);
+
+      // Data Penandatangan Kanan: Pemohon / Penanggung Jawab
+      const pemohonUser = findUser(booking.user_id, booking.pic_name);
+      const signerName = String(booking.pic_name || pemohonUser.full_name || this.session?.full_name || '-').trim();
       const signerEmail = String(
         booking.pic_email ||
         booking.pic_profile?.email ||
+        pemohonUser.email ||
         (booking.user_id === this.session?.user_id ? this.session?.email : '') ||
         'fp@unsil.ac.id'
-      );
-      const tglSurat = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-      const signedTimestamp = booking.created_at
-        ? new Date(booking.created_at).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-        : new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      ).trim();
 
-      const normDocId = String(booking.booking_id || '').trim().toUpperCase();
-      const sigHash = computeDocDigest(`${normDocId}|pemohon|${signerName.toLowerCase()}|${signerEmail.toLowerCase()}`);
+      // Posisi 2 Kolom Sejajar
+      const leftColX = marginX + contentWidth * 0.25;
+      const rightColX = marginX + contentWidth * 0.75;
 
-      const verifyUrl = new URL(window.location.origin + window.location.pathname);
-      verifyUrl.searchParams.set('verify_doc', normDocId);
-      verifyUrl.searchParams.set('sig', sigHash.slice(0, 10));
-      const qrImg = buildQrDataUrl(verifyUrl.toString());
-
-      const centerX = pageWidth - marginX - 32;
       doc.setFont('times', 'normal');
       doc.setFontSize(10);
-      doc.text(`Tasikmalaya, ${tglSurat}`, centerX, y + 4, { align: 'center' });
-      doc.text('Pemohon / Penanggung Jawab', centerX, y + 9, { align: 'center' });
+      doc.text('Mengetahui / Serah Terima,', leftColX, y + 4, { align: 'center' });
+      doc.text('Laboran / Kepala Lab', leftColX, y + 9, { align: 'center' });
 
-      // Stempel Kotak E-Signed Via Google + Barcode QR
-      const stampW = 56;
-      const stampH = 20;
-      const boxX = centerX - stampW / 2;
+      doc.text(`Tasikmalaya, ${tglSurat}`, rightColX, y + 4, { align: 'center' });
+      doc.text('Pemohon / Penanggung Jawab', rightColX, y + 9, { align: 'center' });
+
       const boxY = y + 11.5;
 
-      doc.setDrawColor(16, 122, 87);
-      doc.setFillColor(244, 251, 248);
-      doc.setLineWidth(0.35);
-      doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'FD');
+      // Stempel Kolom Kiri (Laboran / Kepala Lab)
+      drawPraktikumESignStamp({
+        centerX: leftColX,
+        topY: boxY,
+        roleLabel: 'Petugas Serah Terima',
+        signerName: officerName,
+        signerEmail: officerEmail,
+        signedAt: booking.handover_at || booking.approved_at || booking.verified_at || booking.updated_at || booking.created_at,
+        isSigned: isOfficerSigned,
+      });
 
-      const qrSize = 16.8;
-      if (qrImg) {
-        doc.addImage(qrImg, 'PNG', boxX + 1.5, boxY + 1.6, qrSize, qrSize);
-      }
+      // Stempel Kolom Kanan (Pemohon / Penanggung Jawab)
+      drawPraktikumESignStamp({
+        centerX: rightColX,
+        topY: boxY,
+        roleLabel: 'Pemohon',
+        signerName: signerName,
+        signerEmail: signerEmail,
+        signedAt: booking.created_at,
+        isSigned: Boolean(signerName && signerName !== '-'),
+      });
 
-      const textX = boxX + qrSize + 2.8;
-      const maxTextW = stampW - qrSize - 4.2;
-
-      doc.setTextColor(12, 95, 68);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.2);
-      doc.text('E-SIGNED VIA GOOGLE', textX, boxY + 4.3);
-
-      doc.setTextColor(30, 41, 59);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(5.5);
-      const emailLines = doc.splitTextToSize(signerEmail, maxTextW);
-      doc.text(emailLines.slice(0, 2), textX, boxY + 7.6);
-
-      doc.setTextColor(71, 85, 105);
-      doc.setFontSize(5.3);
-      doc.text(`Wkt: ${signedTimestamp}`, textX, boxY + 14.0);
-      doc.setFont('courier', 'bold');
-      doc.text(`ID:${sigHash.slice(0, 10)}`, textX, boxY + 17.5);
-
-      doc.setTextColor(0, 0, 0);
       const nameY = boxY + stampH + 4.5;
       doc.setFont('times', 'bold');
       doc.setFontSize(10);
-      doc.text(`( ${signerName} )`, centerX, nameY, { align: 'center' });
+      doc.text(`( ${officerName} )`, leftColX, nameY, { align: 'center' });
+      doc.text(`( ${signerName} )`, rightColX, nameY, { align: 'center' });
+
       doc.setFont('times', 'italic');
       doc.setFontSize(8.5);
-      doc.text('Ditandatangani Elektronik (Google Auth)', centerX, nameY + 4.2, { align: 'center' });
+      doc.text(
+        isOfficerSigned ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
+        leftColX,
+        nameY + 4.2,
+        { align: 'center' }
+      );
+      doc.text('Ditandatangani Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
 
       // Bentuk Base64 PDF bersih (identik dengan generateEquipmentLoanDoc)
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
