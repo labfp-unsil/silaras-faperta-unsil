@@ -1650,39 +1650,110 @@ export function createDocGeneratorMixin() {
       } catch (e) { this.showToast(e.message, 'error'); }
     },
 	
-	async generateUnifiedPraktikumPdf(booking, loan, usage, whReq) {
+	async generateUnifiedPraktikumPdf(booking, options = {}) {
+      if (!booking) return null;
+      const returnDataUrl = Boolean(options?.returnDataUrl);
+
+      // Jika sudah ada arsip resmi di Google Drive dan user mengklik tombol unduh pada tabel
+      if (!returnDataUrl && booking.booking_doc_url) {
+        const directUrl = this.toDirectDriveDownloadUrl(booking.booking_doc_url);
+        const a = document.createElement('a');
+        a.href = directUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.download = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        return directUrl;
+      }
+
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 14;
+
+      // Kop Surat Resmi Universitas Siliwangi - Fakultas Pertanian
+      const logoUrl = await this.getUnsilLogoDataUrl();
+      if (logoUrl) {
+        try {
+          doc.addImage(logoUrl, 'PNG', marginX, 11, 20, 20);
+        } catch (_) {}
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', pageWidth / 2 + 8, 15, { align: 'center' });
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
-      doc.text('FORMULIR PENGAJUAN PRAKTIKUM TERPADU', 105, 16, { align: 'center' });
+      doc.text('UNIVERSITAS SILIWANGI', pageWidth / 2 + 8, 20.5, { align: 'center' });
+      doc.setFontSize(11);
+      doc.text('FAKULTAS PERTANIAN', pageWidth / 2 + 8, 25.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('Jalan Siliwangi Nomor 24 Kotak Pos 164 Tasikmalaya 46115 | Laman: faperta.unsil.ac.id', pageWidth / 2 + 8, 30, { align: 'center' });
+      doc.setLineWidth(0.7);
+      doc.line(marginX, 33.5, pageWidth - marginX, 33.5);
+      doc.setLineWidth(0.2);
+      doc.line(marginX, 34.5, pageWidth - marginX, 34.5);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11.5);
+      doc.text('FORMULIR PENGAJUAN PRAKTIKUM TERPADU', pageWidth / 2, 42, { align: 'center' });
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
-      doc.text(`Ref: ${booking.booking_id} | Lab: ${booking.lab_name || booking.lab_id} | Tgl: ${String(booking.booking_date || '').slice(0, 10)} (${booking.start_time}-${booking.end_time})`, 14, 24);
-      doc.text(`Mata Kuliah: ${booking.activity_title || '-'} | Acara: ${booking.acara || '-'}`, 14, 29);
-      doc.text(`Pemohon: ${booking.pic_name || '-'} | Dosen Pengampu: ${booking.supervisor_name || '-'}`, 14, 34);
-      let y = 41;
+      doc.text(`No. Dokumen      : ${booking.booking_id || '-'}`, marginX, 49);
+      doc.text(`Laboratorium     : ${booking.lab_name || booking.lab_id || '-'}`, marginX, 54);
+      doc.text(`Jadwal           : ${String(booking.booking_date || '').slice(0, 10)} (${booking.start_time || ''} - ${booking.end_time || ''})`, marginX, 59);
+      doc.text(`Mata Kuliah      : ${booking.activity_title || '-'}`, marginX, 64);
+      doc.text(`Acara / Modul    : ${booking.acara || '-'}`, marginX, 69);
+      doc.text(`Pemohon / PJ     : ${booking.pic_name || '-'} (${booking.unit_prodi || '-'})`, marginX, 74);
+      doc.text(`Dosen Pengampu   : ${booking.supervisor_name || '-'}`, marginX, 79);
+
+      let y = 86;
       const addSection = (title, head, body) => {
         if (!body || body.length === 0) return;
+        if (y + 24 > pageHeight - 16) {
+          doc.addPage();
+          y = 20;
+        }
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10);
-        doc.text(title, 14, y);
-        doc.autoTable({ startY: y + 2, head: [head], body, styles: { fontSize: 8 } });
-        y = doc.lastAutoTable.finalY + 8;
+        doc.setFontSize(9.5);
+        doc.text(title, marginX, y);
+        doc.autoTable({
+          startY: y + 2,
+          margin: { left: marginX, right: marginX },
+          head: [head],
+          body,
+          styles: { fontSize: 8.5, cellPadding: 2 },
+          headStyles: { fillColor: [6, 78, 59], textColor: [255, 255, 255] }
+        });
+        y = doc.lastAutoTable.finalY + 7;
       };
 
-      addSection('A. Peminjaman Alat Lab (' + (loan?.loan_id || '-') + ')',
-        ['No', 'Nama Alat', 'Jml', 'Kondisi Awal', 'Kondisi Kembali'],
-        (loan?.items || []).map((it, i) => [i + 1, it.item_name || it.item_id, it.qty_requested, it.initial_condition || 'Baik', it.return_condition || '-'])
+      const eqItems = booking.equipment_items || [];
+      addSection(
+        'A. Peminjaman Peralatan Laboratorium',
+        ['No', 'Nama Alat', 'Jumlah', 'Satuan', 'Keterangan'],
+        eqItems.map((it, i) => [i + 1, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || 'Unit', 'Baik'])
       );
-      addSection('B. Penggunaan Bahan & Bahan Kimia Lab (' + (usage?.usage_id || '-') + ')',
-        ['No', 'Kategori', 'Nama Bahan', 'Jml Diminta', 'Jml Realisasi'],
-        (usage?.items || []).map((it, i) => [i + 1, it.category, it.item_name || it.item_id, it.qty_requested, it.qty_dispensed ?? '-'])
+
+      const combinedLabMats = [
+        ...(booking.material_items || []).map((m) => ({ ...m, cat: 'Bahan' })),
+        ...(booking.chemical_items || []).map((c) => ({ ...c, cat: 'Bahan Kimia' }))
+      ];
+      addSection(
+        'B. Penggunaan Bahan & Bahan Kimia Laboratorium',
+        ['No', 'Kategori', 'Nama Bahan', 'Jumlah', 'Satuan'],
+        combinedLabMats.map((it, i) => [i + 1, it.cat, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
       );
-      addSection('C. Permintaan Barang Gudang & PO Bahan Segar (' + (whReq?.req_id || '-') + ' | Ref: ' + (whReq?.trx_out_id || '-') + ')',
-        ['No', 'Kategori', 'Nama Barang', 'Diminta', 'Keputusan', 'Disetujui', 'Lot/ED'],
-        (whReq?.items || []).map((it, i) => [i + 1, it.category, it.item_name, `${it.qty_requested} ${it.unit || ''}`, it.decision, it.qty_approved, it.batch_lot_ed || '-'])
+
+      const whItems = booking.warehouse_items || [];
+      addSection(
+        'C. Permintaan Barang Gudang & PO Bahan Segar',
+        ['No', 'Jenis', 'Nama Barang', 'Jumlah', 'Satuan'],
+        whItems.map((it, i) => [i + 1, it.category || (it.is_fresh_po ? 'Bahan Segar' : 'Gudang'), it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
       );
 
       // Blok Tanda Tangan Tunggal: Hanya Pemohon / Penanggung Jawab
@@ -1690,7 +1761,7 @@ export function createDocGeneratorMixin() {
         doc.addPage();
         y = 20;
       }
-      const signX = 132;
+      const signX = 126;
       const tglCetak = String(booking.booking_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -1703,7 +1774,12 @@ export function createDocGeneratorMixin() {
       doc.setFontSize(9);
       doc.text(String(booking.pic_name || '-'), signX, y + 29);
 
-      doc.save(`Dokumen_Terpadu_Praktikum_${booking.booking_id}.pdf`);
+      if (returnDataUrl) {
+        return doc.output('datauristring');
+      }
+
+      doc.save(`Formulir_Praktikum_Terpadu_${booking.booking_id}.pdf`);
+      return null;
     },
 	
   };
