@@ -113,6 +113,15 @@ export function createTransactionModule() {
       );
     },
 
+    isPracticumUsageRecord(usage) {
+      if (!usage) return false;
+      return Boolean(
+        usage.linked_booking_id ||
+        String(usage.activity_type || '').toLowerCase() === 'praktikum' ||
+        String(usage.purpose || '').includes('[Paket Praktikum')
+      );
+    },
+
     openAddPracticumLoanItemModal(loan) {
       if (!loan) return;
       if (typeof this.openEditLoanItemsModal === 'function') {
@@ -151,12 +160,36 @@ export function createTransactionModule() {
 
 	// Tombol eksekusi Laboran Hari-H
 	async executeLabHandover(trxCat, trxId, actualItems = null) {
-	  const res = await this.runGas('apiExecuteLabHandover', this.session.token, trxCat, trxId, actualItems);
-	  if (res?.success) {
-		this.showToast(res.message, 'success');
-		await this.loadWorkspace();
-	  } else {
-		this.showToast(res?.message || 'Gagal mencatat serah terima.', 'error');
+	  try {
+		const res = await this.runGas('apiExecuteLabHandover', this.session.token, trxCat, trxId, actualItems);
+		if (res?.success) {
+		  this.showToast(res.message || 'Serah terima Hari-H berhasil dicatat.', 'success');
+		  await this.loadWorkspaceBundle(true);
+		  await this.loadPublicHome();
+
+		  // Auto-upload PDF Penggunaan Bahan/Kimia saat selesai diserahkan pada Hari-H
+		  if (trxCat === 'usage' && typeof this.buildMaterialUsageDocPayload === 'function') {
+			try {
+			  const usageObj = (this.dashData?.usages || []).find((x) => x.usage_id === trxId);
+			  if (usageObj) {
+				const docPayload = await this.buildMaterialUsageDocPayload({
+				  ...usageObj,
+				  status: res?.status || usageObj.status || 'completed'
+				});
+				if (docPayload?.base64DataUrl) {
+				  await this.runGas('apiAttachUsageDocument', this.session.token, trxId, docPayload.base64DataUrl, docPayload.fileName);
+				  await this.loadWorkspaceBundle(true);
+				}
+			  }
+			} catch (docErr) {
+			  console.warn('Auto-upload PDF Penggunaan Bahan pasca Serah Terima Hari-H gagal:', docErr);
+			}
+		  }
+		} else {
+		  this.showToast(res?.message || 'Gagal mencatat serah terima.', 'error');
+		}
+	  } catch (e) {
+		this.showToast(e?.message || 'Gagal mencatat serah terima.', 'error');
 	  }
 	},
 
@@ -680,7 +713,6 @@ export function createTransactionModule() {
             console.warn('Auto-upload PDF Peminjaman Ruangan:', upErr);
           }
         }
-        this.showToast(res.message || 'Permohonan peminjaman ruangan berhasil dikirim');
         this.showToast(res.message || 'Permohonan peminjaman ruangan berhasil dikirim');
         const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
         this.bookingForm = {
@@ -1275,6 +1307,7 @@ export function createTransactionModule() {
                     docPayload.base64DataUrl,
                     docPayload.fileName
                   );
+                  await this.loadWorkspaceBundle(true);
                 }
               }
             } catch (docErr) {
