@@ -399,7 +399,17 @@ export function createDocGeneratorMixin() {
         );
 
         // Tentukan label jabatan mengetahui berdasarkan role akun yang mengklik tombol diterima/dikembalikan
-        const rawOfficerRole = String(loan.handover_role || handoverOfficerUser.role || '').trim().toLowerCase();
+        const officerRolesJoined = Array.isArray(handoverOfficerUser.roles)
+          ? handoverOfficerUser.roles.join(', ')
+          : String(handoverOfficerUser.roles || '');
+        const rawOfficerRole = String(
+          loan.handover_role ||
+          handoverOfficerUser.active_role ||
+          officerRolesJoined ||
+          handoverOfficerUser.role ||
+          ''
+        ).trim().toLowerCase();
+
         let handoverRoleLabel = 'Laboran / Kepala Lab';
         if (rawOfficerRole.includes('kepala')) {
           handoverRoleLabel = 'Kepala Laboratorium';
