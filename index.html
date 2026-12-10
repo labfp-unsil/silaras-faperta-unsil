@@ -2728,22 +2728,6 @@
 							<i class="fa-solid fa-xmark"></i> Tolak
 						  </button>
 
-						  <!-- 6. Serah Terima & Distribusi Hari-H (Laboran) -->
-						  <button type="button"
-							x-show="pkg.status === 'approved' && (canVerifyLaboran() || canApproveKalab())"
-							@click="executeLabHandover('practicum', pkg.booking_id)"
-							class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">
-							<i class="fa-solid fa-handshake"></i> Serah Terima Hari-H
-						  </button>
-
-						  <!-- 7. Pengembalian Alat Praktikum (Laboran / Ka. Lab) -->
-						  <button type="button"
-							x-show="['approved', 'in_progress'].includes(pkg.status) && pkg.linked_loan_id && canManageReturn()"
-							@click="openReturnAssessmentModalById(pkg.linked_loan_id)"
-							class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold">
-							<i class="fa-solid fa-rotate-left"></i> Pengembalian Alat
-						  </button>
-
 						  <!-- 8. Unduh Dokumen Terpadu (Arsip Google Drive / Cetak PDF 1 Surat Utuh) -->
 						  <button type="button"
 							@click.stop.prevent="generateUnifiedPraktikumPdf(pkg)"
@@ -2903,76 +2887,169 @@
                         <td class="px-3 py-2 font-bold" x-text="formatLoanStatusLabel(l.status)"></td>
                         <td class="px-3 py-2 text-[11px] text-slate-600 max-w-[200px]" x-text="getTransactionNotes(l)"></td>
                         <td class="px-3 py-2 space-x-1 space-y-1">
-                          <!-- Aksi Laboran: Edit Item Alat & Verifikasi -->
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && (hasRole('Laboran') || isSuperAdmin())"
-                                  @click="openEditLoanItemsModal(l)"
-                                  class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
-                          </button>
-                          <button type="button" x-show="l.status === 'pending_verification' && hasRole('Laboran')"
-                                  @click="processStep('loan', l.loan_id, 'verify_laboran')"
-                                  class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
-                            Verifikasi Laboran
-                          </button>
+                          <!-- ========================================================================= -->
+                          <!-- A. KHUSUS PEMINJAMAN PERALATAN OTOMATIS DARI PENGAJUAN PRAKTIKUM TERPADU  -->
+                          <!-- ========================================================================= -->
+                          <template x-if="isPracticumLoanRecord(l)">
+                            <div class="inline-flex flex-wrap gap-1">
+                              <!-- 1. Saat status 'booking' (sebelum Serah Terima Hari-H): Edit Alat, Serah Terima Hari-H, Tolak, Batalkan -->
+                              <button type="button"
+                                      x-show="l.status === 'booking' && (canVerifyLaboran() || canApproveKalab() || l.user_id === session?.user_id)"
+                                      @click="openEditLoanItemsModal(l)"
+                                      class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
+                              </button>
 
-                          <!-- Aksi Kepala Laboratorium: Setujui -->
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && canApproveKalab()"
-                                  @click="processStep('loan', l.loan_id, 'approve_kalab')"
-                                  class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-check-double mr-1"></i>Setujui (Ka. Lab)
-                          </button>
+                              <button type="button"
+                                      x-show="l.status === 'booking' && (canVerifyLaboran() || canApproveKalab())"
+                                      @click="executeLabHandover('loan', l.loan_id)"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-handshake mr-1"></i>Serah Terima Hari-H
+                              </button>
 
-                          <!-- Aksi Tolak (Laboran / Ka. Lab) -->
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && (hasRole('Laboran') || canApproveKalab())"
-                                  @click="processStep('loan', l.loan_id, 'reject')"
-                                  class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
-                            Tolak
-                          </button>
+                              <button type="button"
+                                      x-show="l.status === 'booking' && (canVerifyLaboran() || canApproveKalab())"
+                                      @click="processStep('loan', l.loan_id, 'reject')"
+                                      class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
+                                Tolak
+                              </button>
 
-                          <!-- Aksi User Peminjam: Batalkan -->
-                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && l.user_id === session?.user_id"
-                                  @click="cancelTransaction('loan', l.loan_id)"
-                                  class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
-                            Batalkan
-                          </button>
+                              <button type="button"
+                                      x-show="l.status === 'booking' && l.user_id === session?.user_id"
+                                      @click="cancelTransaction('loan', l.loan_id)"
+                                      class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
+                                Batalkan
+                              </button>
 
-                          <!-- Unduh / Buka Arsip Dokumen Peminjaman dari Google Drive (jika sudah disetujui Kepala Laboratorium) -->
-                          <button type="button" x-show="['borrowed','approved','approved_kalab','active_borrowed','returned_partial','return_requested','returned'].includes(l.status)"
-                                  @click.stop.prevent="generateEquipmentLoanDoc(l)"
-                                  :title="l.loan_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Peminjaman Peralatan (.pdf)'"
-                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
-                            <i class="fa-brands fa-google-drive mr-1" x-show="l.loan_doc_url"></i>
-                            <i class="fa-solid fa-file-pdf mr-1" x-show="!l.loan_doc_url"></i>
-                            <span x-text="l.loan_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
-                          </button>
+                              <!-- 2. Setelah Serah Terima Hari-H diklik & stok dikurangi (status 'borrowed'): Munculkan Tombol Tambah Alat -->
+                              <button type="button"
+                                      x-show="l.status === 'borrowed' && (canVerifyLaboran() || canApproveKalab() || l.user_id === session?.user_id)"
+                                      @click="openAddPracticumLoanItemModal(l)"
+                                      class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-plus mr-1"></i>Tambah Alat
+                              </button>
 
-                          <!-- Aksi User Peminjam: Pengembalian (Bisa Per Item atau Sekaligus) -->
-                          <button type="button" x-show="['borrowed','approved','active_borrowed','returned_partial'].includes(l.status) && l.user_id === session?.user_id"
-                                  @click="openUserReturnModal(l)"
-                                  class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-rotate-left mr-1"></i>Pengembalian
-                          </button>
+                              <!-- 3. Pengembalian (Pemohon setelah diperiksa jumlah & kondisinya oleh Laboran / Ka. Lab) -->
+                              <button type="button"
+                                      x-show="['borrowed','returned_partial'].includes(l.status) && l.user_id === session?.user_id"
+                                      @click="openUserReturnModal(l)"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>Pengembalian
+                              </button>
 
-                          <!-- Khusus Super Admin, Kepala Lab & Laboran: Dikembalikan (Bisa Per Item atau Sekaligus) -->
-                          <button type="button" x-show="['borrowed','approved','active_borrowed','returned_partial'].includes(l.status) && canManageReturn()"
-                                  @click="openReturnAssessmentModal(l)"
-                                  class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-box-open mr-1"></i>Dikembalikan
-                          </button>
+                              <!-- 4. Dikembalikan / Diterima (Laboran & Kepala Lab) -->
+                              <button type="button"
+                                      x-show="['borrowed','returned_partial'].includes(l.status) && canManageReturn()"
+                                      @click="openReturnAssessmentModal(l)"
+                                      class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-box-open mr-1"></i>Dikembalikan
+                              </button>
 
-                          <!-- Aksi Laboran & Kepala Lab: Diterima (setelah user mengajukan Pengembalian) -->
-                          <button type="button" x-show="l.status === 'return_requested' && canManageReturn()"
-                                  @click="openReturnAssessmentModal(l)"
-                                  class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-clipboard-check mr-1"></i>Diterima
-                          </button>
+                              <button type="button"
+                                      x-show="l.status === 'return_requested' && canManageReturn()"
+                                      @click="openReturnAssessmentModal(l)"
+                                      class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-clipboard-check mr-1"></i>Diterima
+                              </button>
 
-                          <!-- Khusus Super Admin: Hapus Data -->
-                          <button type="button" x-show="isSuperAdmin()"
-                                  @click="deleteTransaction('loan', l.loan_id)"
-                                  class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
-                            <i class="fa-solid fa-trash mr-1"></i>Hapus Data
-                          </button>
+                              <!-- 5. Dokumen baru dibuat, diupload & bisa diunduh saat Pengembalian / Dikembalikan -->
+                              <button type="button"
+                                      x-show="['return_requested','returned_partial','returned'].includes(l.status) || l.loan_doc_url"
+                                      @click.stop.prevent="generateEquipmentLoanDoc(l)"
+                                      :title="l.loan_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Peminjaman Peralatan (.pdf)'"
+                                      class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                                <i class="fa-brands fa-google-drive mr-1" x-show="l.loan_doc_url"></i>
+                                <i class="fa-solid fa-file-pdf mr-1" x-show="!l.loan_doc_url"></i>
+                                <span x-text="l.loan_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                              </button>
+
+                              <!-- 6. Hapus Data -->
+                              <button type="button"
+                                      x-show="isSuperAdmin()"
+                                      @click="deleteTransaction('loan', l.loan_id)"
+                                      class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus Data
+                              </button>
+                            </div>
+                          </template>
+
+                          <!-- ========================================================================= -->
+                          <!-- B. PEMINJAMAN PERALATAN REGULER (NON-PRAKTIKUM TERPADU)                   -->
+                          <!-- ========================================================================= -->
+                          <template x-if="!isPracticumLoanRecord(l)">
+                            <div class="inline-flex flex-wrap gap-1">
+                              <!-- Aksi Laboran: Edit Item Alat & Verifikasi -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && (hasRole('Laboran') || isSuperAdmin())"
+                                      @click="openEditLoanItemsModal(l)"
+                                      class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
+                              </button>
+                              <button type="button" x-show="l.status === 'pending_verification' && hasRole('Laboran')"
+                                      @click="processStep('loan', l.loan_id, 'verify_laboran')"
+                                      class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
+                                Verifikasi Laboran
+                              </button>
+
+                              <!-- Aksi Kepala Laboratorium: Setujui -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && canApproveKalab()"
+                                      @click="processStep('loan', l.loan_id, 'approve_kalab')"
+                                      class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-check-double mr-1"></i>Setujui (Ka. Lab)
+                              </button>
+
+                              <!-- Aksi Tolak (Laboran / Ka. Lab) -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && (hasRole('Laboran') || canApproveKalab())"
+                                      @click="processStep('loan', l.loan_id, 'reject')"
+                                      class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
+                                Tolak
+                              </button>
+
+                              <!-- Aksi User Peminjam: Batalkan -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && l.user_id === session?.user_id"
+                                      @click="cancelTransaction('loan', l.loan_id)"
+                                      class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
+                                Batalkan
+                              </button>
+
+                              <!-- Unduh / Buka Arsip Dokumen Peminjaman dari Google Drive (jika sudah disetujui Kepala Laboratorium) -->
+                              <button type="button" x-show="['borrowed','approved','approved_kalab','active_borrowed','returned_partial','return_requested','returned'].includes(l.status)"
+                                      @click.stop.prevent="generateEquipmentLoanDoc(l)"
+                                      :title="l.loan_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Formulir Peminjaman Peralatan (.pdf)'"
+                                      class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                                <i class="fa-brands fa-google-drive mr-1" x-show="l.loan_doc_url"></i>
+                                <i class="fa-solid fa-file-pdf mr-1" x-show="!l.loan_doc_url"></i>
+                                <span x-text="l.loan_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+                              </button>
+
+                              <!-- Aksi User Peminjam: Pengembalian (Bisa Per Item atau Sekaligus) -->
+                              <button type="button" x-show="['borrowed','approved','active_borrowed','returned_partial'].includes(l.status) && l.user_id === session?.user_id"
+                                      @click="openUserReturnModal(l)"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>Pengembalian
+                              </button>
+
+                              <!-- Khusus Super Admin, Kepala Lab & Laboran: Dikembalikan (Bisa Per Item atau Sekaligus) -->
+                              <button type="button" x-show="['borrowed','approved','active_borrowed','returned_partial'].includes(l.status) && canManageReturn()"
+                                      @click="openReturnAssessmentModal(l)"
+                                      class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-box-open mr-1"></i>Dikembalikan
+                              </button>
+
+                              <!-- Aksi Laboran & Kepala Lab: Diterima (setelah user mengajukan Pengembalian) -->
+                              <button type="button" x-show="l.status === 'return_requested' && canManageReturn()"
+                                      @click="openReturnAssessmentModal(l)"
+                                      class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-clipboard-check mr-1"></i>Diterima
+                              </button>
+
+                              <!-- Khusus Super Admin: Hapus Data -->
+                              <button type="button" x-show="isSuperAdmin()"
+                                      @click="deleteTransaction('loan', l.loan_id)"
+                                      class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus Data
+                              </button>
+                            </div>
+                          </template>
                         </td>
                       </tr>
                     </template>
