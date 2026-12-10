@@ -177,6 +177,8 @@ export function createPublicModule() {
       scanning: false,
       scanStream: null,
       scanTimer: null,
+      focusPoint: null,
+      focusTimer: null,
     },
 
     initPublicUrlVerifier() {
@@ -207,6 +209,8 @@ export function createPublicModule() {
         scanning: false,
         scanStream: null,
         scanTimer: null,
+        focusPoint: null,
+        focusTimer: null,
       };
       if (opts.autoSubmit && (this.verifyModal.loanId || this.verifyModal.sigId)) {
         this.submitVerifyDocument();
@@ -283,12 +287,76 @@ export function createPublicModule() {
       }
 
       try {
+        // Pilih lensa utama kamera belakang (hindari ultrawide / macro / tele yang fixed-focus)
+        let selectedDeviceId = null;
+        try {
+          const tempStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+          tempStream.getTracks().forEach((t) => t.stop());
+
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter((d) => d.kind === 'videoinput');
+          const rearCameras = videoInputs.filter((d) =>
+            /back|rear|environment|belakang/i.test(d.label || ''),
+          );
+          const candidates = rearCameras.length > 0 ? rearCameras : videoInputs;
+          const mainLens =
+            candidates.find(
+              (d) =>
+                !/ultra|wide|macro|tele|depth|bokeh|mono|tof|0\.5|0\.6/i.test(d.label || '') &&
+                /0|main|primary|standard|1x|back|rear/i.test(d.label || ''),
+            ) ||
+            candidates.find(
+              (d) => !/ultra|wide|macro|tele|depth|bokeh|mono|tof|0\.5|0\.6/i.test(d.label || ''),
+            ) ||
+            candidates[0];
+
+          if (mainLens?.deviceId) {
+            selectedDeviceId = mainLens.deviceId;
+          }
+        } catch (_) {}
+
+        const videoConstraints = selectedDeviceId
+          ? {
+              deviceId: { exact: selectedDeviceId },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              focusMode: { ideal: 'continuous' },
+            }
+          : {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              focusMode: { ideal: 'continuous' },
+            };
+
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
+          video: videoConstraints,
           audio: false,
         });
         this.verifyModal.scanStream = stream;
         this.verifyModal.scanning = true;
+
+        // Kunci fokus otomatis kontinu & zoom 1x pada lensa utama
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+          try {
+            const caps = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : {};
+            const adv = [];
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              adv.push({ focusMode: 'continuous' });
+            }
+            if (caps.zoom && typeof caps.zoom.min === 'number') {
+              const baseZoom = Math.min(Math.max(1, caps.zoom.min), caps.zoom.max);
+              adv.push({ zoom: baseZoom });
+            }
+            if (adv.length > 0) {
+              await videoTrack.applyConstraints({ advanced: adv });
+            }
+          } catch (_) {}
+        }
 
         await this.$nextTick();
         const video = document.getElementById('silarasQrVideo');
@@ -345,7 +413,64 @@ export function createPublicModule() {
       }
     },
 
+    async focusQrCamera(event) {
+      const videoEl = document.getElementById('silarasQrVideo');
+      const stream = this.verifyModal?.scanStream;
+      if (!videoEl || !stream) return;
+
+      const rect = videoEl.getBoundingClientRect();
+      const clientX = event?.touches?.[0]?.clientX ?? event?.clientX ?? (rect.left + rect.width / 2);
+      const clientY = event?.touches?.[0]?.clientY ?? event?.clientY ?? (rect.top + rect.height / 2);
+      const normX = Math.min(1, Math.max(0, (clientX - rect.left) / (rect.width || 1)));
+      const normY = Math.min(1, Math.max(0, (clientY - rect.top) / (rect.height || 1)));
+
+      this.verifyModal.focusPoint = {
+        x: Math.round(normX * 100),
+        y: Math.round(normY * 100),
+      };
+      if (this.verifyModal.focusTimer) {
+        clearTimeout(this.verifyModal.focusTimer);
+      }
+      this.verifyModal.focusTimer = setTimeout(() => {
+        if (this.verifyModal) {
+          this.verifyModal.focusPoint = null;
+        }
+      }, 1200);
+
+      const track = stream.getVideoTracks()[0];
+      if (!track || typeof track.applyConstraints !== 'function') return;
+
+      try {
+        const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+        const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+        const focusConstraint = {
+          pointsOfInterest: [{ x: normX, y: normY }],
+        };
+        if (modes.includes('single-shot')) {
+          focusConstraint.focusMode = 'single-shot';
+        } else if (modes.includes('continuous')) {
+          focusConstraint.focusMode = 'continuous';
+        }
+        await track.applyConstraints({ advanced: [focusConstraint] });
+
+        if (modes.includes('continuous') && modes.includes('single-shot')) {
+          setTimeout(async () => {
+            try {
+              await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+            } catch (_) {}
+          }, 900);
+        }
+      } catch (_) {}
+    },
+
     stopQrScanner() {
+      if (this.verifyModal?.focusTimer) {
+        clearTimeout(this.verifyModal.focusTimer);
+        this.verifyModal.focusTimer = null;
+      }
+      if (this.verifyModal) {
+        this.verifyModal.focusPoint = null;
+      }
       if (this.verifyModal?.scanTimer) {
         clearInterval(this.verifyModal.scanTimer);
         this.verifyModal.scanTimer = null;
