@@ -350,6 +350,7 @@ export function createTransactionModule() {
       const t = this.catalogPickerModal?.target;
       if (t === 'whOut') return this.whOutForm?.items || [];
       if (t === 'loan') return this.loanForm?.items || [];
+      if (t === 'edit_loan') return this.editLoanModal?.items || [];
       if (t === 'usage') return this.usageForm?.items || [];
       if (t === 'booking_eq') return this.bookingForm?.equipment_items || [];
       if (t === 'prac_eq') return this.practicumForm?.equipment_items || [];
@@ -414,7 +415,7 @@ export function createTransactionModule() {
           }
 
           const t = this.catalogPickerModal.target;
-          const isEquipment = this.catalogPickerModal.category === 'Alat' || c.category === 'Alat' || t === 'loan' || t === 'booking_eq' || t === 'prac_eq';
+          const isEquipment = this.catalogPickerModal.category === 'Alat' || c.category === 'Alat' || t === 'loan' || t === 'edit_loan' || t === 'booking_eq' || t === 'prac_eq';
           const rawQty = Number(domQty || 1);
           const qty = isEquipment ? Math.round(rawQty) : rawQty;
 
@@ -433,7 +434,7 @@ export function createTransactionModule() {
               return normName && String(x.item_name || '').trim().toLowerCase() === normName;
             });
             if (existingIdx >= 0) {
-              const combined = Number(list[existingIdx].qty || 0) + qty;
+              const combined = Number(list[existingIdx].qty ?? list[existingIdx].qty_requested ?? 0) + qty;
               if (combined > baseAvail) {
                 this.showToast('Total kuantitas melebihi stok tersedia (' + baseAvail + ' ' + dispUnit + ')', 'error');
                 return false;
@@ -545,6 +546,17 @@ export function createTransactionModule() {
                 is_manual_fresh: false
               });
             }
+          } else if (t === 'edit_loan') {
+            ok = mergeOrPush(this.editLoanModal.items, {
+              eq_inv_id: c.eq_inv_id || c.inv_id,
+              item_id: c.item_id,
+              item_name: c.item_name,
+              search_text: c.item_name + ' (Sisa: ' + baseAvail + ')',
+              dropdown_open: false,
+              qty,
+              qty_requested: qty,
+              initial_condition: 'Baik'
+            });
           }
 
           if (ok) {
