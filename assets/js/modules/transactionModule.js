@@ -17,6 +17,15 @@ export function createTransactionModule() {
           return Array.from(map.values());
         },
 
+    isPracticumLoan(loan) {
+          if (!loan) return false;
+          return (
+            String(loan.activity_type || '').trim() === 'Praktikum' ||
+            Boolean(loan.linked_booking_id) ||
+            String(loan.purpose || '').includes('[Paket Praktikum')
+          );
+        },
+
     usageForm: { category: 'Bahan', lab_id: '', usage_date: new Date().toISOString().slice(0,10), purpose: '', items: [] },
 
     // 1. FORM KHUSUS PEMINJAMAN RUANGAN (Hanya Penelitian & Kegiatan Lainnya)
@@ -894,7 +903,7 @@ export function createTransactionModule() {
           } catch (e) { this.showToast(e.message, 'error'); }
         },
 
-    editLoanModal: { open: false, loanId: '', labId: '', items: [], labEquipments: [] },
+    editLoanModal: { open: false, loanId: '', labId: '', status: '', isPracticum: false, items: [], labEquipments: [] },
 
     async cancelTransaction(type, id) {
           const reason = await this.askPrompt(
@@ -935,17 +944,48 @@ export function createTransactionModule() {
             this.showToast('Minimal harus terdapat 1 item alat.', 'error');
             return;
           }
+          const invalidItem = this.editLoanModal.items.find(
+            (it) => !String(it.item_id || '').trim() || Number(it.qty_requested || 0) <= 0
+          );
+          if (invalidItem) {
+            this.showToast('Pastikan setiap baris alat sudah dipilih dan jumlah minimal 1 unit.', 'error');
+            return;
+          }
           try {
+            const targetLoanId = this.editLoanModal.loanId;
             const res = await this.runGas(
               'apiUpdateEquipmentLoanItems',
               this.session.token,
-              this.editLoanModal.loanId,
+              targetLoanId,
               this.editLoanModal.items
             );
-            this.showToast(res.message || 'Item peminjaman berhasil diperbarui');
+            this.showToast(res.message || 'Daftar alat peminjaman berhasil diperbarui');
             this.editLoanModal.open = false;
             await this.loadWorkspaceBundle(true);
             await this.loadPublicHome();
+
+            // Perbarui arsip PDF di Google Drive jika transaksi sudah disetujui / pasca serah terima
+            const updatedLoan = (this.dashData?.loans || []).find((x) => x.loan_id === targetLoanId);
+            if (
+              updatedLoan &&
+              ['approved', 'approved_kalab', 'borrowed', 'return_requested', 'returned_partial', 'returned'].includes(String(updatedLoan.status || '')) &&
+              typeof this.buildEquipmentLoanDocPayload === 'function'
+            ) {
+              try {
+                const docPayload = await this.buildEquipmentLoanDocPayload(updatedLoan);
+                if (docPayload?.base64DataUrl) {
+                  await this.runGas(
+                    'apiAttachLoanDocument',
+                    this.session.token,
+                    updatedLoan.loan_id,
+                    docPayload.base64DataUrl,
+                    docPayload.fileName
+                  );
+                }
+              } catch (docErr) {
+                console.warn('Pembaruan arsip PDF pasca edit/tambah alat gagal:', docErr);
+              }
+            }
           } catch (e) {
             this.showToast(e.message, 'error');
           }
@@ -1052,14 +1092,20 @@ export function createTransactionModule() {
             const displayName = matchedEq
               ? `${matchedEq.item_name} (Sisa: ${matchedEq.qty_available})`
               : `${it.item_name}`;
+            const qtyDone =
+              Number(it.qty_returned_good || 0) +
+              Number(it.qty_returned_minor_dmg || 0) +
+              Number(it.qty_returned_damaged || 0);
             return {
-              loan_item_id: it.loan_item_id,
+              loan_item_id: it.loan_item_id || '',
               eq_inv_id: matchedEq ? matchedEq.eq_inv_id : it.eq_inv_id,
               item_id: it.item_id,
               item_name: matchedEq ? matchedEq.item_name : it.item_name,
               search_text: displayName,
               dropdown_open: false,
               qty_requested: Number(it.qty_requested || 1),
+              qty_returned_done: qtyDone,
+              is_locked_returned: it.return_status === 'returned' || qtyDone > 0,
               initial_condition: ['Baik', 'Rusak Ringan', 'Rusak Berat'].includes(it.initial_condition)
                 ? it.initial_condition
                 : 'Baik',
@@ -1069,6 +1115,8 @@ export function createTransactionModule() {
             open: true,
             loanId: loan.loan_id,
             labId: loan.lab_id,
+            status: String(loan.status || ''),
+            isPracticum: this.isPracticumLoan(loan),
             items: clonedItems,
             labEquipments: labEqs,
           };
@@ -1190,9 +1238,36 @@ export function createTransactionModule() {
             this.returnAssessmentModal.open = false;
             await this.loadWorkspaceBundle(true);
             await this.loadPublicHome();
+
+            // Buat & unggah otomatis dokumen PDF peminjaman terbaru (status returned / returned_partial) ke Google Drive
+            try {
+              const refreshedLoan = (this.dashData?.loans || []).find((x) => x.loan_id === modal.loanId);
+              if (refreshedLoan && typeof this.buildEquipmentLoanDocPayload === 'function') {
+                const nowIso = new Date().toISOString();
+                const enrichedReturnedLoan = {
+                  ...refreshedLoan,
+                  status: res?.status || refreshedLoan.status || 'returned',
+                  returned_at: refreshedLoan.returned_at || nowIso,
+                  return_notes: modal.notes || refreshedLoan.return_notes || '',
+                };
+                const docPayload = await this.buildEquipmentLoanDocPayload(enrichedReturnedLoan);
+                if (docPayload?.base64DataUrl) {
+                  await this.runGas(
+                    'apiAttachLoanDocument',
+                    this.session.token,
+                    modal.loanId,
+                    docPayload.base64DataUrl,
+                    docPayload.fileName
+                  );
+                }
+              }
+            } catch (docErr) {
+              console.warn('Pembuatan/unggah otomatis PDF saat pengembalian gagal:', docErr);
+            }
           } catch (e) {
             this.showToast(e.message, 'error');
           }
         }
+```[cite: 51]
   };
 }
