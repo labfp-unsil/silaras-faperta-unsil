@@ -822,7 +822,10 @@ export function createTransactionModule() {
             let pdfDataUrl = null;
             let pdfFileName = `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`;
 
-            if (typeof this.generateUnifiedPraktikumPdf === 'function') {
+            if (typeof this.generateRoomBookingDoc === 'function') {
+              pdfDataUrl = await this.generateRoomBookingDoc(docRecord, { returnDataUrl: true, silent: true });
+            }
+            if (!pdfDataUrl && typeof this.generateUnifiedPraktikumPdf === 'function') {
               pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
             }
             if (!pdfDataUrl && typeof this.buildRoomBookingDocPayload === 'function') {
@@ -839,7 +842,7 @@ export function createTransactionModule() {
                 pdfDataUrl,
                 pdfFileName
               );
-              driveArchived = Boolean(attachRes?.booking_doc_url || attachRes?.doc_url || attachRes?.url);
+              driveArchived = Boolean(attachRes?.booking_doc_url);
             } else {
               console.warn('PDF Pengajuan Praktikum tidak terbentuk (pdfDataUrl kosong).');
             }
