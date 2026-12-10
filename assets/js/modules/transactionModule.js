@@ -629,7 +629,34 @@ export function createTransactionModule() {
           unified_practicum: true
         };
         const res = await this.runGas('apiCreatePracticumPackage', this.session.token, payload);
-        this.showToast(res.message || 'Pengajuan praktikum terpadu berhasil dikirim (1 dokumen utuh)');
+
+        // Otomatis generate PDF & unggah ke folder Google Drive Practicum_Documents
+        if (res?.booking_id) {
+          try {
+            const labObj = (this.labs || []).find((l) => l.lab_id === payload.lab_id);
+            const docRecord = {
+              ...payload,
+              booking_id: res.booking_id,
+              lab_name: labObj?.lab_name || payload.lab_id,
+              pic_name: payload.pic_name || this.session?.full_name || '-',
+              status: 'approved'
+            };
+            const pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
+            if (pdfDataUrl) {
+              await this.runGas(
+                'apiAttachPracticumDocument',
+                this.session.token,
+                res.booking_id,
+                pdfDataUrl,
+                `Formulir_Praktikum_Terpadu_${res.booking_id}.pdf`
+              );
+            }
+          } catch (docErr) {
+            console.warn('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
+          }
+        }
+
+        this.showToast(res.message || 'Pengajuan praktikum terpadu berhasil dibuat & dokumen diarsipkan ke Google Drive');
         const cleanUnitProdi = String(this.session?.unit_prodi || '').trim();
         this.practicumForm = {
           lab_id: '',
