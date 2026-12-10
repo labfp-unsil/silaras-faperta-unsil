@@ -432,7 +432,12 @@ export function createDocGeneratorMixin() {
 
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
-        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text(
+          isHandedOver ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
+          leftColX,
+          nameY + 4.2,
+          { align: 'center' }
+        );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
         // Gambar 3 kolom tanda tangan untuk Peminjaman Reguler (utuh dalam 1 halaman)
@@ -771,11 +776,19 @@ export function createDocGeneratorMixin() {
       doc.setLineWidth(0.3);
       doc.rect(marginX, y, contentWidth, rulesBoxH, 'FD');
 
+      const isPracticumBooking =
+        String(booking.activity_type || '').trim().toLowerCase() === 'praktikum' ||
+        Boolean(booking.linked_booking_id) ||
+        String(booking.purpose || '').includes('[Paket Praktikum');
+
       doc.setFont('times', 'bold');
       doc.setFontSize(9.5);
       doc.text('Status Permohonan:', marginX + 3, y + 5);
       doc.setFont('times', 'normal');
-      doc.text(`DISETUJUI KEPALA LABORATORIUM (${statusDisplay})`, marginX + 34, y + 5);
+      const statusHeaderLabel = isPracticumBooking
+        ? `SERAH TERIMA PRAKTIKUM (${statusDisplay})`
+        : `DISETUJUI ${jabatanPenyetuju.toUpperCase()} (${statusDisplay})`;
+      doc.text(statusHeaderLabel, marginX + 34, y + 5);
 
       const tataTertib = 'Pengguna ruangan wajib mematuhi prosedur K3 laboratorium, menjaga ketertiban dan kebersihan ruangan, menggunakan fasilitas sesuai kapasitas yang disetujui, serta memastikan seluruh peralatan dan instalasi listrik/air dalam keadaan aman setelah kegiatan selesai.';
       const wrappedRules = doc.splitTextToSize(tataTertib, contentWidth - 6);
@@ -886,11 +899,6 @@ export function createDocGeneratorMixin() {
         doc.setTextColor(0, 0, 0);
       };
 
-      const isPracticumBooking =
-        String(booking.activity_type || '').trim().toLowerCase() === 'praktikum' ||
-        Boolean(booking.linked_booking_id) ||
-        String(booking.purpose || '').includes('[Paket Praktikum');
-
       const stampAreaHeight = 20.5;
 
       if (isPracticumBooking) {
@@ -914,7 +922,9 @@ export function createDocGeneratorMixin() {
           booking.handover_by || booking.approved_by || booking.verified_by || namaLaboran || namaPejabatPenyetuju
         ).trim();
         const handoverOfficerUser = findUser(null, handoverOfficerName);
-        const handoverOfficerEmail = String(handoverOfficerUser.email || 'laboran.fp@unsil.ac.id').trim();
+        const handoverOfficerEmail = String(
+          handoverOfficerUser.email || labInfo.pic_email || 'laboran.fp@unsil.ac.id'
+        ).trim();
         const isHandedOver =
           ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(String(statusDisplay)) ||
           Boolean(booking.handover_by || booking.handover_at || booking.verified_by || booking.verified_at);
@@ -949,7 +959,12 @@ export function createDocGeneratorMixin() {
 
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
-        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text(
+          isHandedOver ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
+          leftColX,
+          nameY + 4.2,
+          { align: 'center' }
+        );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
         // Format 3 Penandatangan untuk Peminjaman Ruangan Reguler
@@ -976,8 +991,8 @@ export function createDocGeneratorMixin() {
 
         const approverName = String(booking.approved_by || namaPejabatPenyetuju).trim();
         const approverUser = findUser(null, approverName);
-        const approverEmail = String(approverUser.email || 'kalab.fp@unsil.ac.id').trim();
-        const isKalabSigned = ['approved', 'approved_kalab', 'completed'].includes(statusDisplay);
+        const approverEmail = String(approverUser.email || labInfo.pic_email || 'kalab.fp@unsil.ac.id').trim();
+        const isKalabSigned = ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(String(statusDisplay));
 
         const verifierName = String(booking.verified_by || namaLaboran).trim();
         const verifierUser = findUser(null, verifierName);
@@ -1492,7 +1507,12 @@ export function createDocGeneratorMixin() {
 
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
-        doc.text('Diverifikasi Elektronik (Google Auth)', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text(
+          isHandedOver ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
+          leftColX,
+          nameY + 4.2,
+          { align: 'center' }
+        );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
         const colW = contentWidth / 3;
