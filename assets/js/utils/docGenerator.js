@@ -1673,6 +1673,7 @@ export function createDocGeneratorMixin() {
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       const marginX = 14;
+      const contentWidth = pageWidth - marginX * 2;
 
       // Kop Surat Resmi Universitas Siliwangi - Fakultas Pertanian
       const logoUrl = await this.getUnsilLogoDataUrl();
@@ -1711,7 +1712,16 @@ export function createDocGeneratorMixin() {
       doc.text(`Pemohon / PJ     : ${booking.pic_name || '-'} (${booking.unit_prodi || '-'})`, marginX, 74);
       doc.text(`Dosen Pengampu   : ${booking.supervisor_name || '-'}`, marginX, 79);
 
-      let y = 86;
+      let y = 85;
+      const cleanNote = String(booking.notes || '').trim();
+      if (cleanNote && !cleanNote.startsWith('{')) {
+        const noteLines = doc.splitTextToSize(`Catatan          : ${cleanNote}`, contentWidth);
+        doc.text(noteLines, marginX, y);
+        y += noteLines.length * 4.5 + 3;
+      } else {
+        y += 2;
+      }
+
       const addSection = (title, head, body) => {
         if (!body || body.length === 0) return;
         if (y + 24 > pageHeight - 16) {
@@ -1756,30 +1766,141 @@ export function createDocGeneratorMixin() {
         whItems.map((it, i) => [i + 1, it.category || (it.is_fresh_po ? 'Bahan Segar' : 'Gudang'), it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
       );
 
-      // Blok Tanda Tangan Tunggal: Hanya Pemohon / Penanggung Jawab
-      if (y + 38 > pageHeight - 14) {
+      // Helper pembangkit QR Code HD & Checksum Keaslian Dokumen (Identik dengan Peminjaman Alat)
+      const buildQrDataUrl = (textPayload) => {
+        try {
+          if (typeof window.qrcode !== 'function') return null;
+          const qr = window.qrcode(0, 'M');
+          qr.addData(String(textPayload));
+          qr.make();
+          return qr.createDataURL(14, 2);
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const computeDocDigest = (raw) => {
+        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).toUpperCase().padStart(12, '0');
+      };
+
+      // Blok Tanda Tangan Elektronik dengan Barcode QR (Pemohon / Penanggung Jawab)
+      if (y + 48 > pageHeight - 14) {
         doc.addPage();
         y = 20;
       }
-      const signX = 126;
-      const tglCetak = String(booking.booking_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.text(`Tasikmalaya, ${tglCetak}`, signX, y + 4);
-      doc.text('Pemohon / Penanggung Jawab,', signX, y + 9);
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(7.5);
-      doc.text('Ditandatangani secara elektronik (SILARAS)', signX, y + 19);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.text(String(booking.pic_name || '-'), signX, y + 29);
 
-      if (returnDataUrl) {
-        return doc.output('datauristring');
+      const signerName = String(booking.pic_name || this.session?.full_name || '-');
+      const signerEmail = String(
+        booking.pic_email ||
+        booking.pic_profile?.email ||
+        (booking.user_id === this.session?.user_id ? this.session?.email : '') ||
+        'fp@unsil.ac.id'
+      );
+      const tglSurat = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const signedTimestamp = booking.created_at
+        ? new Date(booking.created_at).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+      const normDocId = String(booking.booking_id || '').trim().toUpperCase();
+      const sigHash = computeDocDigest(`${normDocId}|pemohon|${signerName.toLowerCase()}|${signerEmail.toLowerCase()}`);
+
+      const verifyUrl = new URL(window.location.origin + window.location.pathname);
+      verifyUrl.searchParams.set('verify_doc', normDocId);
+      verifyUrl.searchParams.set('sig', sigHash.slice(0, 10));
+      const qrImg = buildQrDataUrl(verifyUrl.toString());
+
+      const centerX = pageWidth - marginX - 32;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Tasikmalaya, ${tglSurat}`, centerX, y + 4, { align: 'center' });
+      doc.text('Pemohon / Penanggung Jawab', centerX, y + 9, { align: 'center' });
+
+      // Stempel Kotak E-Signed Via Google + Barcode QR
+      const stampW = 56;
+      const stampH = 20;
+      const boxX = centerX - stampW / 2;
+      const boxY = y + 11.5;
+
+      doc.setDrawColor(16, 122, 87);
+      doc.setFillColor(244, 251, 248);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(boxX, boxY, stampW, stampH, 1.5, 1.5, 'FD');
+
+      const qrSize = 16.8;
+      if (qrImg) {
+        doc.addImage(qrImg, 'PNG', boxX + 1.5, boxY + 1.6, qrSize, qrSize);
       }
 
-      doc.save(`Formulir_Praktikum_Terpadu_${booking.booking_id}.pdf`);
-      return null;
+      const textX = boxX + qrSize + 2.8;
+      const maxTextW = stampW - qrSize - 4.2;
+
+      doc.setTextColor(12, 95, 68);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.2);
+      doc.text('E-SIGNED VIA GOOGLE', textX, boxY + 4.3);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(5.5);
+      const emailLines = doc.splitTextToSize(signerEmail, maxTextW);
+      doc.text(emailLines.slice(0, 2), textX, boxY + 7.6);
+
+      doc.setTextColor(71, 85, 105);
+      doc.setFontSize(5.3);
+      doc.text(`Wkt: ${signedTimestamp}`, textX, boxY + 14.0);
+      doc.setFont('courier', 'bold');
+      doc.text(`ID:${sigHash.slice(0, 10)}`, textX, boxY + 17.5);
+
+      doc.setTextColor(0, 0, 0);
+      const nameY = boxY + stampH + 4.5;
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10);
+      doc.text(`( ${signerName} )`, centerX, nameY, { align: 'center' });
+      doc.setFont('times', 'italic');
+      doc.setFontSize(8.5);
+      doc.text('Ditandatangani Elektronik (Google Auth)', centerX, nameY + 4.2, { align: 'center' });
+
+      // Bentuk Base64 PDF bersih (identik dengan generateEquipmentLoanDoc)
+      const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
+      let binary = '';
+      for (let i = 0; i < pdfBytes.length; i++) {
+        binary += String.fromCharCode(pdfBytes[i]);
+      }
+      const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
+      const fileName = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
+
+      if (returnDataUrl) {
+        return base64DataUrl;
+      }
+
+      // Jika diunduh manual & belum terarsip di Google Drive, otomatis arsipkan ke Drive juga
+      if (booking.booking_id && this.session?.token && !booking.booking_doc_url) {
+        try {
+          const upRes = await this.runGas(
+            'apiAttachPracticumDocument',
+            this.session.token,
+            booking.booking_id,
+            base64DataUrl,
+            fileName
+          );
+          if (upRes?.booking_doc_url) {
+            booking.booking_doc_url = upRes.booking_doc_url;
+          }
+        } catch (e) {
+          console.warn('Arsip PDF praktikum ke Drive saat unduh gagal:', e);
+        }
+      }
+
+      doc.save(fileName);
+      return base64DataUrl;
     },
 	
   };
