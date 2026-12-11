@@ -1209,6 +1209,14 @@ export function createTransactionModule() {
       return result;
     },
 
+    formatUniqueUsageItems(items) {
+      const unique = this.getUniqueUsageItems(items);
+      if (unique.length === 0) return '-';
+      return unique
+        .map((it) => `${it.item_name || it.item_id} (${it.qty_requested} ${it.unit || ''})`.trim())
+        .join('\n');
+    },
+
     editUsageModal: { open: false, saving: false, usageId: '', labId: '', items: [] },
 
     openEditUsageItemsModal(usage) {
