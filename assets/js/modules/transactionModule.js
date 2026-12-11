@@ -162,7 +162,8 @@ export function createTransactionModule() {
 	async executeLabHandover(trxCat, trxId, actualItems = null) {
 	  try {
 		const normCat = String(trxCat || '').trim().toUpperCase();
-		const res = await this.runGas('apiExecuteLabHandover', this.session.token, normCat, trxId, actualItems);
+		const cleanId = String(trxId || '').trim();
+		const res = await this.runGas('apiExecuteLabHandover', this.session.token, normCat, cleanId, actualItems);
 		if (res?.success) {
 		  this.showToast(res.message || 'Serah terima Hari-H berhasil dicatat.', 'success');
 		  await this.loadWorkspaceBundle(true);
