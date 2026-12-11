@@ -2127,6 +2127,10 @@
                 <button type="button" @click="loadWarehouse()" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
                   <i class="fa-solid fa-rotate mr-1"></i> Segarkan
                 </button>
+				<button type="button" @click="exportWarehouseInLogPdf()"
+				  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition">
+				  <i class="fa-solid fa-file-pdf"></i> Export PDF Log Masuk
+				</button>
               </div>
             </div>
 
@@ -2240,6 +2244,10 @@
                 <button type="button" @click="loadWarehouse()" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
                   <i class="fa-solid fa-rotate mr-1"></i> Segarkan
                 </button>
+				<button type="button" @click="exportWarehouseOutLogPdf()"
+				  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition">
+				  <i class="fa-solid fa-file-pdf"></i> Export PDF Log Keluar
+				</button>
               </div>
             </div>
 
