@@ -351,6 +351,7 @@ export function createTransactionModule() {
       if (t === 'whOut') return this.whOutForm?.items || [];
       if (t === 'loan') return this.loanForm?.items || [];
       if (t === 'edit_loan') return this.editLoanModal?.items || [];
+      if (t === 'edit_usage') return this.editUsageModal?.items || [];
       if (t === 'usage') return this.usageForm?.items || [];
       if (t === 'booking_eq') return this.bookingForm?.equipment_items || [];
       if (t === 'prac_eq') return this.practicumForm?.equipment_items || [];
@@ -556,6 +557,16 @@ export function createTransactionModule() {
               qty,
               qty_requested: qty,
               initial_condition: 'Baik'
+            });
+          } else if (t === 'edit_usage') {
+            ok = mergeOrPush(this.editUsageModal.items, {
+              usage_item_id: '',
+              item_id: c.item_id,
+              item_name: c.item_name,
+              category: this.catalogPickerModal.category || c.category || (String(c.item_id || '').toUpperCase().startsWith('KIM-') ? 'Bahan Kimia' : 'Bahan'),
+              unit: c.unit || '',
+              qty,
+              qty_requested: qty
             });
           }
 
