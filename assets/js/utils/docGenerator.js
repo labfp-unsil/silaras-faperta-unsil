@@ -745,8 +745,7 @@ export function createDocGeneratorMixin() {
         ['Email / No. HP', `${emailPemohon} / ${phonePemohon}`, false],
         ['Ruangan / Laboratorium', namaLab, true],
         ['Jenis & Judul Kegiatan', `[${booking.activity_type || '-'}] ${booking.activity_title || '-'}`, false],
-        ['Dosen Pembimbing', booking.supervisor_name || '-', false],
-        ['Jumlah Peserta', `${booking.participant_count || 1} Orang`, false],
+        ['Dosen Pengampu Praktikum', booking.supervisor_name || '-', false],
         ['Tanggal & Waktu', `${formatDateIndo(booking.booking_date)} | Pukul ${booking.start_time || '-'} s.d. ${booking.end_time || '-'} WIB`, true],
       ];
 
@@ -765,13 +764,12 @@ export function createDocGeneratorMixin() {
       doc.autoTable({
         startY: y,
         margin: { left: marginX, right: marginX, top: 15, bottom: 15 },
-        head: [['Laboratorium / Ruangan', 'Hari / Tanggal', 'Waktu (WIB)', 'Jenis Kegiatan', 'Peserta']],
+        head: [['Laboratorium / Ruangan', 'Hari / Tanggal', 'Waktu (WIB)', 'Jenis Kegiatan']],
         body: [[
           namaLab,
           formatDateIndo(booking.booking_date),
           `${booking.start_time || '-'} - ${booking.end_time || '-'}`,
           booking.activity_type || '-',
-          `${booking.participant_count || 1} Org`,
         ]],
         theme: 'grid',
         styles: {
@@ -931,43 +929,18 @@ export function createDocGeneratorMixin() {
       const stampAreaHeight = 20.5;
 
       if (isPracticumBooking) {
-        // Format 2 Penandatangan Khusus Peminjaman Ruangan Praktikum (Petugas Serah Terima Hari-H & Penanggung Jawab)
-        const leftColX = marginX + contentWidth * 0.25;
+        // Format 1 Penandatangan Khusus Peminjaman Ruangan Praktikum (Penanggung Jawab)
         const rightColX = marginX + contentWidth * 0.75;
         const stampBoxWidth = contentWidth / 3 - 2;
 
         doc.setFont('times', 'normal');
         doc.setFontSize(10.5);
-        doc.text('Mengetahui / Serah Terima,', leftColX, y, { align: 'center' });
         doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, y, { align: 'center' });
 
         y += 4.8;
-        doc.text('Laboran / Kepala Lab', leftColX, y, { align: 'center' });
         doc.text('Penanggung Jawab', rightColX, y, { align: 'center' });
 
         const stampTopY = y + 4.8 + 2.5;
-
-        const handoverOfficerName = String(
-          booking.handover_by || booking.approved_by || booking.verified_by || namaLaboran || namaPejabatPenyetuju
-        ).trim();
-        const handoverOfficerUser = findUser(null, handoverOfficerName);
-        const handoverOfficerEmail = String(
-          handoverOfficerUser.email || labInfo.pic_email || 'laboran.fp@unsil.ac.id'
-        ).trim();
-        const isHandedOver =
-          ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(String(statusDisplay)) ||
-          Boolean(booking.handover_by || booking.handover_at || booking.verified_by || booking.verified_at);
-
-        drawGoogleESignStamp({
-          centerX: leftColX,
-          topY: stampTopY,
-          boxWidth: stampBoxWidth,
-          roleLabel: 'Petugas Serah Terima',
-          signerName: handoverOfficerName,
-          signerEmail: handoverOfficerEmail,
-          signedAt: booking.handover_at || booking.approved_at || booking.verified_at || booking.updated_at || booking.created_at,
-          isSigned: isHandedOver,
-        });
 
         drawGoogleESignStamp({
           centerX: rightColX,
@@ -983,19 +956,13 @@ export function createDocGeneratorMixin() {
         const nameY = stampTopY + stampAreaHeight + 3.2;
         doc.setFont('times', 'bold');
         doc.setFontSize(10);
-        doc.text(`( ${handoverOfficerName} )`, leftColX, nameY, { align: 'center' });
         doc.text(`( ${namaPemohon} )`, rightColX, nameY, { align: 'center' });
 
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
-        doc.text(
-          isHandedOver ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
-          leftColX,
-          nameY + 4.2,
-          { align: 'center' }
-        );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
+	  
         // Format 3 Penandatangan untuk Peminjaman Ruangan Reguler
         const colW = contentWidth / 3;
         const col1X = marginX + colW * 0.5;
@@ -1352,10 +1319,9 @@ export function createDocGeneratorMixin() {
       doc.setFontSize(9.5);
       doc.text('Status Permohonan:', marginX + 3, y + 5);
       doc.setFont('times', 'normal');
-      const statusHeaderLabel = isPracticumUsageHeader
-        ? `SERAH TERIMA PRAKTIKUM (${statusDisplay})`
+      const statusHeaderLabel = isPracticumBooking
+        ? 'DIBOOKING UNTUK KEGIATAN PRAKTIKUM'
         : `DISETUJUI ${jabatanPenyetuju.toUpperCase()} (${statusDisplay})`;
-      doc.text(statusHeaderLabel, marginX + 34, y + 5);
 
       const tataTertib = 'Pemohon wajib menggunakan Alat Pelindung Diri (APD) standar, membaca Lembar Data Keselamatan Bahan (MSDS/SDS) sebelum bekerja, menggunakan bahan sesuai takaran yang disetujui, serta menangani sisa bahan/limbah kimia sesuai prosedur K3 laboratorium.';
       const wrappedRules = doc.splitTextToSize(tataTertib, contentWidth - 6);
