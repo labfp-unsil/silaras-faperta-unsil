@@ -654,7 +654,21 @@ export function createDocGeneratorMixin() {
       const emailPemohon = String(prof.email || fallbackUser.email || '-').trim();
       const phonePemohon = prof.phone || fallbackUser.phone || '-';
       const namaLab = booking.lab_name || booking.lab_id || 'Laboratorium Fakultas Pertanian';
-
+	  
+      let parsedNotes = null;
+	  try {
+	    parsedNotes = typeof booking.notes === 'string' && booking.notes.trim().startsWith('{')
+	      ? JSON.parse(booking.notes)
+		  : null;
+	  } catch (_) {
+		parsedNotes = null;
+	  }
+	  const isFromPracticum = Boolean(
+		booking.is_unified_practicum ||
+		parsedNotes?.unified_practicum ||
+		parsedNotes?.signed_by_applicant_only
+	  );
+	  
       const allLabs = [
         ...(this.dashData?.laboratories || []),
         ...(this.adminData?.labs || []),
