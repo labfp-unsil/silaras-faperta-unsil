@@ -30,7 +30,7 @@ export function createAdminModule() {
             'Super Admin': build(Object.fromEntries(this.permissionModules.map(m => [m.key, full]))),
             'Admin': build({
               master_data: full, inv_alat: full, alat_rusak: full, inv_bahan: full, inv_kimia: full,
-              gudang: viewEdit, pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly,
+              gudang: viewEdit, pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly, pengajuan_praktikum: viewEdit,
               verifikasi: viewOnly, laporan: viewOnly, audit: viewOnly
             }),
             'Petugas Gudang': build({
@@ -39,17 +39,17 @@ export function createAdminModule() {
             }),
             'Laboran': build({
               master_data: viewEdit, inv_alat: full, alat_rusak: full, inv_bahan: full, inv_kimia: full,
-              gudang: viewOnly, pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly,
+              gudang: viewOnly, pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly, pengajuan_praktikum: viewEdit,
               verifikasi: viewEdit, laporan: viewOnly
             }),
             'Kepala Laboratorium': build({
               inv_alat: viewOnly, alat_rusak: viewEdit, inv_bahan: viewOnly, inv_kimia: viewOnly,
-              pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly,
+              pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly, pengajuan_praktikum: viewEdit,
               verifikasi: viewEdit, laporan: viewOnly, audit: viewOnly
             }),
             'User': build({
               inv_alat: viewOnly, inv_bahan: viewOnly, inv_kimia: viewOnly,
-              pinjam_alat: viewEdit, guna_bahan: viewEdit, booking_ruang: viewEdit
+              pinjam_alat: viewEdit, guna_bahan: viewEdit, booking_ruang: viewEdit, pengajuan_praktikum: viewEdit
             })
           };
         },
