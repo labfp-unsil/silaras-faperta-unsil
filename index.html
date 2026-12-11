@@ -2800,7 +2800,7 @@
                   <tbody class="divide-y">
                     <template x-for="b in filteredApprovalList(dashData.bookings)" :key="b.booking_id">
                       <tr>
-                        <td class="px-3 py-2 font-mono font-bold" x-text="b.booking_id"></td>
+                        <td class="px-3 py-2 font-mono font-bold" x-text="String(b.booking_id || '').replace(/^PRK-/i, 'BKG-')"></td>
                         <td class="px-3 py-2"><b x-text="b.lab_name"></b><br><span x-text="'[' + b.activity_type + '] ' + b.activity_title + (b.acara ? ' - ' + b.acara : '')"></span></td>
                         <td class="px-3 py-2" x-text="normalizeYMD(b.booking_date) + ' (' + b.start_time + '-' + b.end_time + ')'"></td>
                         <td class="px-3 py-2 font-bold" x-text="b.status"></td>
