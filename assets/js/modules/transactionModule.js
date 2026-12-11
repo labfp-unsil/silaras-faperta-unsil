@@ -1196,7 +1196,58 @@ export function createTransactionModule() {
 
     returnAssessmentModal: { open: false, mode: 'staff_assess', loanId: '', borrowerName: '', labName: '', items: [], notes: '' },
 
-    async openEditLoanItemsModal(loan) {
+    editUsageModal: { open: false, saving: false, usageId: '', labId: '', items: [] },
+
+    openEditUsageItemsModal(usage) {
+      if (!usage) return;
+      this.editUsageModal = {
+        open: true,
+        saving: false,
+        usageId: usage.usage_id,
+        labId: usage.lab_id || '',
+        items: (usage.items || []).map((it) => ({
+          usage_item_id: it.usage_item_id || '',
+          item_id: it.item_id,
+          item_name: it.item_name || it.item_id,
+          category: it.category || (String(it.item_id || '').toUpperCase().startsWith('KIM-') ? 'Bahan Kimia' : 'Bahan'),
+          unit: it.unit || '',
+          qty_requested: Number(it.qty_requested || 1)
+        }))
+      };
+    },
+
+    async saveEditUsageItems() {
+      if (!this.editUsageModal.usageId) return;
+      this.editUsageModal.saving = true;
+      try {
+        const payloadItems = (this.editUsageModal.items || [])
+          .filter((it) => Number(it.qty_requested) > 0)
+          .map((it) => ({
+            item_id: it.item_id,
+            category: it.category,
+            qty_requested: Number(it.qty_requested)
+          }));
+        const res = await this.runGas(
+          'apiUpdateMaterialUsageItems',
+          this.session.token,
+          this.editUsageModal.usageId,
+          payloadItems
+        );
+        if (res?.success) {
+          this.showToast(res.message || 'Item penggunaan bahan berhasil diperbarui.', 'success');
+          this.editUsageModal.open = false;
+          await this.loadWorkspaceBundle(true);
+        } else {
+          this.showToast(res?.message || 'Gagal memperbarui item bahan.', 'error');
+        }
+      } catch (e) {
+        this.showToast(e?.message || 'Gagal memperbarui item bahan.', 'error');
+      } finally {
+        this.editUsageModal.saving = false;
+      }
+    },
+
+	async openEditLoanItemsModal(loan) {
           let allEqs = Array.isArray(this.invCache?.Alat) && this.invCache.Alat.length > 0
             ? this.invCache.Alat
             : [];
