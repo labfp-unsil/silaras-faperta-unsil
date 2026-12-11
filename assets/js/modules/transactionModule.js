@@ -834,16 +834,13 @@ export function createTransactionModule() {
             let pdfDataUrl = null;
             let pdfFileName = `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`;
 
-            if (typeof this.generateRoomBookingDoc === 'function') {
-              pdfDataUrl = await this.generateRoomBookingDoc(docRecord, { returnDataUrl: true, silent: true });
+            if (typeof this.buildRoomBookingDocPayload === 'function') {
+              const roomDoc = await this.buildRoomBookingDocPayload(docRecord);
+              pdfDataUrl = roomDoc?.base64DataUrl || null;
+              if (roomDoc?.fileName) pdfFileName = roomDoc.fileName;
             }
             if (!pdfDataUrl && typeof this.generateUnifiedPraktikumPdf === 'function') {
               pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
-            }
-            if (!pdfDataUrl && typeof this.buildRoomBookingDocPayload === 'function') {
-              const fallbackDoc = await this.buildRoomBookingDocPayload(docRecord);
-              pdfDataUrl = fallbackDoc?.base64DataUrl || null;
-              if (fallbackDoc?.fileName) pdfFileName = fallbackDoc.fileName;
             }
 
             if (pdfDataUrl) {
