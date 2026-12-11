@@ -868,7 +868,14 @@ export function createTransactionModule() {
             if (!driveArchived) {
               console.warn('PDF Penggunaan Ruangan & Pengajuan Praktikum tidak terbentuk.');
             }
-        
+          } catch (docErr) {
+            console.error('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
+            this.showToast('Pengajuan tersimpan, namun arsip otomatis ke Google Drive gagal: ' + (docErr?.message || docErr), 'error');
+          }
+        } else {
+          console.warn('booking_id tidak ditemukan pada respons apiCreatePracticumPackage:', res);
+        }
+
         if (driveArchived) {
           this.showToast('Pengajuan praktikum terpadu berhasil dibuat & dokumen terarsip ke Google Drive!');
         } else {
