@@ -3088,11 +3088,7 @@
                       <tr>
                         <td class="px-3 py-2 font-mono font-bold" x-text="u.usage_id"></td>
                         <td class="px-3 py-2"><b x-text="u.requester_name"></b><br><span x-text="u.lab_name + ' (' + u.category + ')'"></span></td>
-                        <td class="px-3 py-2">
-                          <template x-for="it in getUniqueUsageItems(u.items)" :key="it.item_id || it.usage_item_id">
-                            <div x-text="it.item_name + ' (' + it.qty_requested + ' ' + it.unit + ')'"></div>
-                          </template>
-                        </td>
+                        <td class="px-3 py-2 whitespace-pre-line" x-text="formatUniqueUsageItems(u.items)"></td>
                         <td class="px-3 py-2 font-bold" x-text="u.status"></td>
                         <td class="px-3 py-2 text-[11px] text-slate-600 max-w-[200px]" x-text="getTransactionNotes(u)"></td>
                         <td class="px-3 py-2 space-x-1 space-y-1">
