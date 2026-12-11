@@ -2900,9 +2900,10 @@
                           <template x-if="isPracticumLoanRecord(l)">
                             <div class="inline-flex flex-wrap gap-1">
                               <!-- 1. Saat status 'booked'/'booking' (sebelum Serah Terima Hari-H): Edit Alat, Serah Terima Hari-H, Tolak, Batalkan -->
-                              <button type="button"
-                                      x-show="['booked','booking'].includes(l.status) && (canVerifyLaboran() || canApproveKalab() || l.user_id === session?.user_id)"
-                                      @click="openEditLoanItemsModal(l)"
+                              <!-- Baris 2903-2905 -->
+							  <button type="button"
+								   	  x-show="['booked','booking'].includes(l.status) && (canVerifyLaboran() || canApproveKalab())"
+									  @click="openEditLoanItemsModal(l)"
                                       class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
                               </button>
@@ -3100,8 +3101,8 @@
                             <div class="inline-flex flex-wrap gap-1">
                               <!-- 0. Edit Bahan (Laboran / Ka. Lab / Pemohon saat status 'booked'/'booking') -->
                               <button type="button"
-                                      x-show="['booked','booking'].includes(u.status) && (canVerifyLaboran() || canApproveKalab() || u.user_id === session?.user_id)"
-                                      @click="openEditUsageItemsModal(u)"
+									  x-show="['booked','booking'].includes(u.status) && (canVerifyLaboran() || canApproveKalab())"
+									  @click="openEditUsageItemsModal(u)"
                                       class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Bahan
                               </button>
