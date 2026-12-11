@@ -3089,7 +3089,7 @@
                         <td class="px-3 py-2 font-mono font-bold" x-text="u.usage_id"></td>
                         <td class="px-3 py-2"><b x-text="u.requester_name"></b><br><span x-text="u.lab_name + ' (' + u.category + ')'"></span></td>
                         <td class="px-3 py-2">
-                          <template x-for="it in (u.items || []).filter((v, i, a) => a.findIndex(t => t.item_id === v.item_id) === i)" :key="it.usage_item_id || it.item_id">
+                          <template x-for="it in (u.items || []).filter((v, i, a) => a.findIndex(t => String(t.item_id || '').trim().toUpperCase() === String(v.item_id || '').trim().toUpperCase() || String(t.item_name || '').trim().toLowerCase() === String(v.item_name || '').trim().toLowerCase()) === i)" :key="it.usage_item_id || it.item_id">
                             <div x-text="it.item_name + ' (' + it.qty_requested + ' ' + it.unit + ')'"></div>
                           </template>
                         </td>
