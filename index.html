@@ -3127,6 +3127,14 @@
                                 Batalkan
                               </button>
 
+                              <!-- 3b. Setelah Serah Terima Hari-H diklik & stok dikurangi (status 'dispensed'): Munculkan Tombol Tambah Bahan -->
+                              <button type="button"
+                                      x-show="u.status === 'dispensed' && (canVerifyLaboran() || canApproveKalab() || u.user_id === session?.user_id)"
+                                      @click="openEditUsageItemsModal(u)"
+                                      class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-plus mr-1"></i>Tambah Bahan
+                              </button>
+
                               <!-- 4. Tombol Selesai (Laboran / Ka. Lab setelah Serah Terima Hari-H / status 'dispensed') -->
                               <button type="button"
                                       x-show="['dispensed','approved','approved_kalab'].includes(u.status) && (canVerifyLaboran() || canApproveKalab())"
@@ -4789,6 +4797,19 @@
           </div>
         </div>
       </template>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button type="button"
+                @click="openCatalogPickerModal('Bahan', editUsageModal.labId, 'edit_usage')"
+                class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
+          <i class="fa-solid fa-plus mr-1"></i> Tambah Bahan
+        </button>
+        <button type="button"
+                @click="openCatalogPickerModal('Bahan Kimia', editUsageModal.labId, 'edit_usage')"
+                class="px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-700 text-purple-900 text-xs font-bold hover:bg-purple-100">
+          <i class="fa-solid fa-plus mr-1"></i> Tambah Bahan Kimia
+        </button>
+      </div>
     </div>
     <div class="px-5 py-3 border-t border-slate-200 flex justify-end gap-2 bg-slate-50">
       <button type="button" @click="editUsageModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold">Batal</button>
