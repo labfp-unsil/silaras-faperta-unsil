@@ -738,7 +738,7 @@ export function createDocGeneratorMixin() {
       doc.setFont('times', 'normal');
       doc.setFontSize(11);
       const nomorPrefix = 'Nomor Transaksi: ';
-      const nomorVal = String(booking.booking_id || '-');
+      const nomorVal = String(booking.booking_id || '-').replace(/^PRK-/i, 'BKG-');
       const totalNomorW = doc.getTextWidth(nomorPrefix) + doc.setFont('times', 'bold').getTextWidth(nomorVal);
       const nomorStartX = (pageWidth - totalNomorW) / 2;
       doc.setFont('times', 'normal');
@@ -895,7 +895,7 @@ export function createDocGeneratorMixin() {
           return;
         }
 
-        const docId = String(booking.booking_id || 'SILARAS').trim().toUpperCase();
+        const docId = String(booking.booking_id || 'SILARAS').trim().toUpperCase().replace(/^PRK-/i, 'BKG-');
         const normPayload = `${docId}|${String(roleLabel).trim().toLowerCase()}|${String(signerName).trim().toLowerCase()}|${String(signerEmail).trim().toLowerCase()}`;
         const sigHash = computeDocDigest(normPayload).slice(0, 10);
 
@@ -1063,7 +1063,7 @@ export function createDocGeneratorMixin() {
         binary += String.fromCharCode(pdfBytes[i]);
       }
       const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
-      const fileName = `Formulir_Penggunaan_Ruangan_${booking.booking_id || 'SILARAS'}.pdf`;
+      const fileName = `Formulir_Penggunaan_Ruangan_${String(booking.booking_id || 'SILARAS').replace(/^PRK-/i, 'BKG-')}.pdf`;
       return { pdfBlob, base64DataUrl, fileName };
     },
 
@@ -1088,7 +1088,7 @@ export function createDocGeneratorMixin() {
         a.href = downloadUrl;
         a.target = '_blank';
         a.rel = 'noopener';
-        a.download = `Formulir_Penggunaan_Ruangan_${booking.booking_id || 'SILARAS'}.pdf`;
+        a.download = `Formulir_Penggunaan_Ruangan_${String(booking.booking_id || 'SILARAS').replace(/^PRK-/i, 'BKG-')}.pdf`;
         a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
@@ -1105,7 +1105,7 @@ export function createDocGeneratorMixin() {
 
       const signedDataUrl = await this.signGeneratedPdfDataUrl(
         payload.base64DataUrl,
-        `Formulir Penggunaan Ruangan Laboratorium #${booking.booking_id || ''}`,
+        `Formulir Penggunaan Ruangan Laboratorium #${String(booking.booking_id || '').replace(/^PRK-/i, 'BKG-')}`,
       );
 
       if (booking._skipDownload) {
