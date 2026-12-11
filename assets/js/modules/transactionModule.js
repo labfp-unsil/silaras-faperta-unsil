@@ -831,39 +831,44 @@ export function createTransactionModule() {
               is_unified_practicum: true
             };
 
-            let pdfDataUrl = null;
-            let pdfFileName = `Penggunaan_Ruangan_Praktikum_${createdPkgId}.pdf`;
+            let roomArchived = false;
+            let practicumArchived = false;
 
+            // 1. Generate & unggah Formulir Penggunaan Ruangan (kode BKG) ke folder Booking Documents
             if (typeof this.buildRoomBookingDocPayload === 'function') {
               const roomDoc = await this.buildRoomBookingDocPayload(docRecord);
-              pdfDataUrl = roomDoc?.base64DataUrl || null;
-              if (roomDoc?.fileName) pdfFileName = roomDoc.fileName;
-            }
-            if (!pdfDataUrl && typeof this.generateUnifiedPraktikumPdf === 'function') {
-              pdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
+              if (roomDoc?.base64DataUrl) {
+                const roomAttachRes = await this.runGas(
+                  'apiAttachBookingDocument',
+                  this.session.token,
+                  createdPkgId,
+                  roomDoc.base64DataUrl,
+                  roomDoc.fileName || `Formulir_Penggunaan_Ruangan_${createdPkgId}.pdf`
+                );
+                roomArchived = Boolean(roomAttachRes?.booking_doc_url);
+              }
             }
 
-            if (pdfDataUrl) {
-              const attachRes = await this.runGas(
-                'apiAttachPracticumDocument',
-                this.session.token,
-                createdPkgId,
-                pdfDataUrl,
-                pdfFileName
-              );
-              driveArchived = Boolean(attachRes?.booking_doc_url);
-            } else {
-              console.warn('PDF Pengajuan Praktikum tidak terbentuk (pdfDataUrl kosong).');
+            // 2. Generate & unggah Formulir Pengajuan Praktikum Terpadu ke folder Practicum Documents
+            if (typeof this.generateUnifiedPraktikumPdf === 'function') {
+              const pracPdfDataUrl = await this.generateUnifiedPraktikumPdf(docRecord, { returnDataUrl: true });
+              if (pracPdfDataUrl) {
+                const pracAttachRes = await this.runGas(
+                  'apiAttachPracticumDocument',
+                  this.session.token,
+                  createdPkgId,
+                  pracPdfDataUrl,
+                  `Formulir_Praktikum_Terpadu_${createdPkgId}.pdf`
+                );
+                practicumArchived = Boolean(pracAttachRes?.practicum_doc_url || pracAttachRes?.booking_doc_url);
+              }
             }
-          } catch (docErr) {
-            console.error('Gagal mengunggah otomatis PDF praktikum ke Drive:', docErr);
-            this.showToast('Pengajuan tersimpan, namun arsip otomatis ke Google Drive gagal: ' + (docErr?.message || docErr), 'error');
-          }
-        } else {
-          console.warn('booking_id tidak ditemukan pada respons apiCreatePracticumPackage:', res);
-        }
+
+            driveArchived = Boolean(roomArchived || practicumArchived);
+            if (!driveArchived) {
+              console.warn('PDF Penggunaan Ruangan & Pengajuan Praktikum tidak terbentuk.');
+            }
         
-
         if (driveArchived) {
           this.showToast('Pengajuan praktikum terpadu berhasil dibuat & dokumen terarsip ke Google Drive!');
         } else {
