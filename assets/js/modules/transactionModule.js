@@ -1194,7 +1194,20 @@ export function createTransactionModule() {
           return parts.length > 0 ? parts.join(' | ') : '-';
         },
 
-    returnAssessmentModal: { open: false, mode: 'staff_assess', loanId: '', borrowerName: '', labName: '', items: [], notes: '' },
+   returnAssessmentModal: { open: false, mode: 'staff_assess', loanId: '', borrowerName: '', labName: '', items: [], notes: '' },
+
+    getUniqueUsageItems(items) {
+      const list = Array.isArray(items) ? items : [];
+      const seen = new Set();
+      const result = [];
+      for (const it of list) {
+        const key = String(it?.item_id || it?.item_name || '').trim().toUpperCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        result.push(it);
+      }
+      return result;
+    },
 
     editUsageModal: { open: false, saving: false, usageId: '', labId: '', items: [] },
 
