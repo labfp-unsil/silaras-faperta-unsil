@@ -1518,7 +1518,7 @@ export function createDocGeneratorMixin() {
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
         doc.text(
-          isHandedOver ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
+          isOfficerSigned ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
           leftColX,
           nameY + 4.2,
           { align: 'center' }
@@ -1638,30 +1638,56 @@ export function createDocGeneratorMixin() {
         return;
       }
 
-      const payload = await this.buildMaterialUsageDocPayload(usage);
-      if (!payload) return null;
+      try {
+        const payload = await this.buildMaterialUsageDocPayload(usage);
+        if (!payload) return null;
 
-      const signedDataUrl = await this.signGeneratedPdfDataUrl(
-        payload.base64DataUrl,
-        `Formulir Penggunaan Bahan & Bahan Kimia #${usage.usage_id || ''}`,
-      );
+        const signedDataUrl = await this.signGeneratedPdfDataUrl(
+          payload.base64DataUrl,
+          `Formulir Penggunaan Bahan & Bahan Kimia #${usage.usage_id || ''}`,
+        );
 
-      if (usage._skipDownload) {
+        if (usage._skipDownload) {
+          return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
+        }
+
+        if (usage.status === 'completed' && !usage.usage_doc_url && this.session?.token && typeof this.runGas === 'function') {
+          try {
+            const upRes = await this.runGas(
+              'apiAttachUsageDocument',
+              this.session.token,
+              usage.usage_id,
+              signedDataUrl,
+              payload.fileName
+            );
+            if (upRes?.success && typeof this.loadWorkspaceBundle === 'function') {
+              await this.loadWorkspaceBundle(true);
+            }
+          } catch (upErr) {
+            console.warn('Auto-upload PDF Penggunaan Bahan saat unduh gagal:', upErr);
+          }
+        }
+
+        const signedBlob = await (await fetch(signedDataUrl)).blob();
+        const url = URL.createObjectURL(signedBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = payload.fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1500);
+
+        this.showToast('Dokumen Penggunaan Bahan (.pdf) berhasil diunduh.');
         return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
+      } catch (err) {
+        console.error('Gagal membuat PDF Penggunaan Bahan:', err);
+        this.showToast(err?.message || 'Gagal membuat dokumen PDF Penggunaan Bahan.', 'error');
+        return null;
       }
-
-      const signedBlob = await (await fetch(signedDataUrl)).blob();
-      const url = URL.createObjectURL(signedBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = payload.fileName;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        if (a.parentNode) document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 1500);
 
       this.showToast('Dokumen Formulir Penggunaan Bahan & Bahan Kimia (.pdf) bertanda tangan digital berhasil diunduh.');
       return { base64DataUrl: signedDataUrl, fileName: payload.fileName };
