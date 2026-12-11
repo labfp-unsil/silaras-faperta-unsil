@@ -3089,7 +3089,7 @@
                         <td class="px-3 py-2 font-mono font-bold" x-text="u.usage_id"></td>
                         <td class="px-3 py-2"><b x-text="u.requester_name"></b><br><span x-text="u.lab_name + ' (' + u.category + ')'"></span></td>
                         <td class="px-3 py-2">
-                          <template x-for="it in u.items" :key="it.usage_item_id">
+                          <template x-for="it in (u.items || []).filter((v, i, a) => a.findIndex(t => t.item_id === v.item_id) === i)" :key="it.usage_item_id || it.item_id">
                             <div x-text="it.item_name + ' (' + it.qty_requested + ' ' + it.unit + ')'"></div>
                           </template>
                         </td>
@@ -4768,6 +4768,41 @@
   </div>
   
   <!-- MODAL EDIT ITEM ALAT PEMINJAMAN (KHUSUS LABORAN) -->
+  <div x-show="editUsageModal.open" x-cloak class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <h3 class="font-bold text-base text-emerald-950" x-text="'Edit Item Penggunaan Bahan (' + editUsageModal.usageId + ')'"></h3>
+      <button type="button" @click="editUsageModal.open = false" class="text-slate-400 hover:text-slate-700">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+    <div class="p-5 space-y-3 max-h-[65vh] overflow-y-auto">
+      <template x-for="(it, idx) in editUsageModal.items" :key="it.usage_item_id || idx">
+        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-slate-800 truncate" x-text="it.item_name"></div>
+            <div class="text-[11px] text-slate-500" x-text="it.item_id + ' • ' + it.category"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="number" step="any" min="0.01" x-model.number="it.qty_requested"
+                   class="w-20 px-2 py-1 text-xs border border-slate-300 rounded-lg text-right font-bold">
+            <span class="text-xs text-slate-600 w-10" x-text="it.unit"></span>
+            <button type="button" @click="editUsageModal.items.splice(idx, 1)" class="text-red-600 hover:text-red-800 p-1" title="Hapus">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-200 flex justify-end gap-2 bg-slate-50">
+      <button type="button" @click="editUsageModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold">Batal</button>
+      <button type="button" @click="saveEditUsageItems()" :disabled="editUsageModal.saving" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+        <span x-text="editUsageModal.saving ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
   <div x-show="editLoanModal.open" x-cloak class="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
