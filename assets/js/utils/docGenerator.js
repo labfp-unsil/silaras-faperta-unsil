@@ -1942,11 +1942,154 @@ export function createDocGeneratorMixin() {
         doc.text(`NIP. ${officerNip}`, rightX, signY + 37);
 
         const suffix = isMonthly ? `${targetYear}_${targetMonth}` : `TAHUN_${targetYear}`;
-        doc.save(`Stok_Opname_Gudang_Faperta_${suffix}.pdf`);
+        const fileName = `Stok_Opname_Gudang_Faperta_${suffix}.pdf`;
+        doc.save(fileName);
         this.whStockOpnameModal.open = false;
-        this.showToast('File PDF Stok Opname Gudang berhasil diunduh.');
+
+        try {
+          const pdfDataUrl = doc.output('datauristring');
+          const upRes = await this.runGasSilent(
+            'apiArchiveWarehousePdfDocument',
+            this.session.token,
+            'OPNAME',
+            pdfDataUrl,
+            fileName
+          );
+          this.showToast(upRes?.message || 'PDF Stok Opname berhasil diunduh & diarsipkan ke Google Drive.');
+        } catch (upErr) {
+          console.warn('Auto-upload PDF Stok Opname ke Drive gagal:', upErr);
+          this.showToast('File PDF Stok Opname berhasil diunduh (arsip Drive tertunda).');
+        }
       } catch (e) {
         this.showToast(e.message || 'Gagal mengekspor PDF Stok Opname', 'error');
+      }
+    },
+
+    async exportWarehouseInLogPdf() {
+      try {
+        const rows = this.flattenedWarehouseInLogs();
+        if (!rows || rows.length === 0) {
+          this.showToast('Tidak ada data Log Barang Masuk untuk diekspor.', 'error');
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('LOG BARANG MASUK — GUDANG & STOK PUSAT', 148.5, 16, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text('Fakultas Pertanian Universitas Siliwangi', 148.5, 22, { align: 'center' });
+        doc.setFontSize(9);
+        doc.text(`Tanggal Cetak: ${todayStr} | Dicetak oleh: ${this.session?.full_name || '-'}`, 14, 30);
+
+        doc.autoTable({
+          startY: 34,
+          head: [['No', 'ID Transaksi', 'Tanggal', 'Kategori', 'Kode & Nama Barang', 'Detail / Batch / Exp', 'Jumlah', 'Petugas']],
+          body: rows.map((r, idx) => [
+            idx + 1,
+            r.trx_id || '-',
+            String(r.trx_date || '').slice(0, 10),
+            r.category || '-',
+            `${r.item_id} - ${r.item_name}${r.maker_type_spec ? ' (' + r.maker_type_spec + ')' : ''}`,
+            r.detail_info || '-',
+            `${r.qty} ${r.unit || ''}`.trim(),
+            r.created_by || '-',
+          ]),
+          styles: { fontSize: 8, cellPadding: 2 },
+          headStyles: { fillColor: [6, 78, 59], textColor: 255, fontStyle: 'bold' },
+        });
+
+        const fileName = `Log_Barang_Masuk_Gudang_${todayStr}.pdf`;
+        doc.save(fileName);
+
+        try {
+          const pdfDataUrl = doc.output('datauristring');
+          const upRes = await this.runGasSilent(
+            'apiArchiveWarehousePdfDocument',
+            this.session.token,
+            'LOG_IN',
+            pdfDataUrl,
+            fileName
+          );
+          this.showToast(upRes?.message || 'PDF Log Barang Masuk berhasil diunduh & diarsipkan ke Google Drive.');
+        } catch (upErr) {
+          console.warn('Auto-upload PDF Log Barang Masuk ke Drive gagal:', upErr);
+          this.showToast('File PDF Log Barang Masuk berhasil diunduh (arsip Drive tertunda).');
+        }
+      } catch (e) {
+        this.showToast(e.message || 'Gagal mengekspor PDF Log Barang Masuk', 'error');
+      }
+    },
+
+    async exportWarehouseOutLogPdf() {
+      try {
+        const logs = this.filteredWarehouseOutLogs();
+        if (!logs || logs.length === 0) {
+          this.showToast('Tidak ada data Log Barang Keluar untuk diekspor.', 'error');
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('LOG BARANG KELUAR — GUDANG & STOK PUSAT', 148.5, 16, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text('Fakultas Pertanian Universitas Siliwangi', 148.5, 22, { align: 'center' });
+        doc.setFontSize(9);
+        doc.text(`Tanggal Cetak: ${todayStr} | Dicetak oleh: ${this.session?.full_name || '-'}`, 14, 30);
+
+        const bodyRows = [];
+        let no = 1;
+        for (const t of logs) {
+          const items = t.items || [];
+          const itemSummary = items.length > 0
+            ? items.map(i => `${i.item_name} (${i.qty} ${i.unit || ''})`).join('; ')
+            : '-';
+          bodyRows.push([
+            no++,
+            t.trx_id || '-',
+            String(t.trx_date || '').slice(0, 10),
+            t.destination_lab_name || t.destination_lab_id || '-',
+            t.taker_name || '-',
+            t.course_name || '-',
+            itemSummary,
+            t.created_by || '-',
+          ]);
+        }
+
+        doc.autoTable({
+          startY: 34,
+          head: [['No', 'ID Transaksi', 'Tanggal', 'Lab Tujuan', 'Pengambil', 'Mata Kuliah / Kegiatan', 'Rincian Barang Keluar', 'Petugas']],
+          body: bodyRows,
+          styles: { fontSize: 8, cellPadding: 2 },
+          headStyles: { fillColor: [6, 78, 59], textColor: 255, fontStyle: 'bold' },
+        });
+
+        const fileName = `Log_Barang_Keluar_Gudang_${todayStr}.pdf`;
+        doc.save(fileName);
+
+        try {
+          const pdfDataUrl = doc.output('datauristring');
+          const upRes = await this.runGasSilent(
+            'apiArchiveWarehousePdfDocument',
+            this.session.token,
+            'LOG_OUT',
+            pdfDataUrl,
+            fileName
+          );
+          this.showToast(upRes?.message || 'PDF Log Barang Keluar berhasil diunduh & diarsipkan ke Google Drive.');
+        } catch (upErr) {
+          console.warn('Auto-upload PDF Log Barang Keluar ke Drive gagal:', upErr);
+          this.showToast('File PDF Log Barang Keluar berhasil diunduh (arsip Drive tertunda).');
+        }
+      } catch (e) {
+        this.showToast(e.message || 'Gagal mengekspor PDF Log Barang Keluar', 'error');
       }
     },
 
