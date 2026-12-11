@@ -470,7 +470,7 @@ Alpine.data('silarasApp', () => ({
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pinjam_alat');
           } else if (t === 'practicum' || text.includes('PRAKTIKUM')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pengajuan_praktikum');
-          } else if (t === 'booking' || text.includes('BK-') || text.includes('BKG-') || text.includes('RUANGAN')) {
+          } else if (t === 'booking' || text.includes('BK-') || text.includes('BKG-') || text.includes('PRK-') || text.includes('RUANGAN')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'booking_ruang');
           } else if (t === 'usage' || text.includes('US-') || text.includes('BAHAN')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'guna_bahan');
