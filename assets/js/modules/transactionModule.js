@@ -291,19 +291,33 @@ export function createTransactionModule() {
                 this.warehouseData = whRes;
                 stockList = whRes.stock || [];
               }
+              const reservedWhMap = new Map();
+              for (const req of (this.dashData?.warehouse_requests || [])) {
+                if (!['pending_verification', 'verified_laboran', 'approved_kalab', 'approved'].includes(String(req.status || ''))) continue;
+                for (const wi of (req.items || [])) {
+                  if (wi.is_manual_fresh || !wi.item_id) continue;
+                  const k = String(wi.item_id).trim();
+                  reservedWhMap.set(k, (reservedWhMap.get(k) || 0) + Number(wi.qty_approved ?? wi.qty_requested ?? 0));
+                }
+              }
+
               items = stockList
-                .filter(s => (category === 'ALL' || s.category === category) && Number(s.qty_available) > 0)
+                .filter(s => (category === 'ALL' || s.category === category))
                 .map(s => {
                   const isChem = s.category === 'Bahan Kimia';
-                  const avail = Number(s.qty_available || 0);
+                  const physAvail = Number(s.qty_available || 0);
+                  const reserved = reservedWhMap.get(String(s.item_id || '').trim()) || 0;
+                  const avail = Math.max(0, Number((physAvail - reserved).toFixed(4)));
                   const displayUnit = isChem ? (s.qty_unit || 'Botol') : (s.unit || '');
                   return {
                     ...s,
+                    qty_available: avail,
                     base_qty_available: avail,
                     picker_unit: displayUnit,
                     pickQty: 1
                   };
-                });
+                })
+                .filter(s => s.base_qty_available > 0);
 
               // Khusus permintaan barang gudang praktikum: tambahkan katalog Bahan Segar (PO H-5) dari master_items + opsi input manual
               if (target === 'prac_wh' || target === 'booking_wh') {
@@ -335,25 +349,84 @@ export function createTransactionModule() {
               }
             } else {
               const res = await this.runGas('apiGetInventory', this.session.token, category, labId);
+
+              // Hitung reservasi aktif dari pengajuan praktikum & peminjaman lain
+              const reservedEqByInv = new Map();
+              const reservedEqByItem = new Map();
+              const reservedMatByItem = new Map();
+
+              if (category === 'Alat') {
+                const targetDate = target === 'prac_eq'
+                  ? String(this.practicumForm?.booking_date || '').trim()
+                  : target === 'loan'
+                    ? String(this.loanForm?.loan_date || '').trim()
+                    : '';
+                const targetDue = target === 'loan'
+                  ? String(this.loanForm?.due_date || targetDate).trim()
+                  : targetDate;
+                const reqStart = target === 'prac_eq' ? String(this.practicumForm?.start_time || '').trim() : '';
+                const reqEnd = target === 'prac_eq' ? String(this.practicumForm?.end_time || '').trim() : '';
+
+                const overlapBookingIds = new Set(
+                  (this.dashData?.bookings || [])
+                    .filter(b => b.lab_id === labId && b.booking_date === targetDate &&
+                      ['pending_verification', 'verified_laboran', 'approved_kalab', 'approved', 'in_progress'].includes(String(b.status || '')))
+                    .filter(b => (!reqStart || !reqEnd) ? true : (reqStart < String(b.end_time || '') && reqEnd > String(b.start_time || '')))
+                    .map(b => String(b.booking_id))
+                );
+
+                for (const ln of (this.dashData?.loans || [])) {
+                  if (ln.lab_id !== labId) continue;
+                  if (!['pending_verification', 'verified_laboran', 'approved_kalab', 'approved', 'booked', 'booking'].includes(String(ln.status || ''))) continue;
+                  if (targetDate) {
+                    const lStart = String(ln.loan_date || '');
+                    const lEnd = String(ln.due_date || lStart);
+                    if (!(lStart <= targetDue && lEnd >= targetDate)) continue;
+                    const linkedId = String(ln.linked_booking_id || '').trim();
+                    if (linkedId && target === 'prac_eq' && !overlapBookingIds.has(linkedId)) continue;
+                  }
+                  for (const li of (ln.items || [])) {
+                    const q = Number(li.qty_requested || 0);
+                    if (li.eq_inv_id) reservedEqByInv.set(li.eq_inv_id, (reservedEqByInv.get(li.eq_inv_id) || 0) + q);
+                    if (li.item_id) reservedEqByItem.set(li.item_id, (reservedEqByItem.get(li.item_id) || 0) + q);
+                  }
+                }
+              } else {
+                for (const usg of (this.dashData?.usages || [])) {
+                  if (usg.lab_id !== labId) continue;
+                  if (!['pending_verification', 'verified_laboran', 'approved_kalab', 'approved', 'booked', 'booking'].includes(String(usg.status || ''))) continue;
+                  for (const ui of (usg.items || [])) {
+                    const k = String(ui.item_id || '').trim();
+                    if (k) reservedMatByItem.set(k, (reservedMatByItem.get(k) || 0) + Number(ui.qty_requested || 0));
+                  }
+                }
+              }
+
               items = (res.items || [])
-                .filter(x => {
-                  if (x.location_id !== labId) return false;
-                  const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
-                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
-                  return avail > 0;
-                })
+                .filter(x => x.location_id === labId)
                 .map(x => {
                   const isChem = category === 'Bahan Kimia' || x.category === 'Bahan Kimia';
-                  const avail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  const physAvail = isChem ? Number(x.stock_qty ?? x.qty_available ?? 0) : Number(x.qty_available || 0);
+                  let reserved = 0;
+                  if (category === 'Alat') {
+                    reserved = x.eq_inv_id
+                      ? (reservedEqByInv.get(x.eq_inv_id) || 0)
+                      : (reservedEqByItem.get(x.item_id) || 0);
+                  } else {
+                    reserved = reservedMatByItem.get(String(x.item_id || '').trim()) || 0;
+                  }
+                  const avail = Math.max(0, Number((physAvail - reserved).toFixed(4)));
                   const displayUnit = isChem ? (x.stock_unit || x.unit || 'mL') : (x.unit || '');
                   return {
                     ...x,
-                    inv_id: x.eq_inv_id || x.mat_inv_id || x.chem_inv_id,
+                    qty_available: avail,
+                    stock_qty: isChem ? avail : x.stock_qty,
                     base_qty_available: avail,
                     picker_unit: displayUnit,
                     pickQty: 1
                   };
-                });
+                })
+                .filter(x => x.base_qty_available > 0);
             }
             this.catalogPickerModal = { open: true, category, categoryFilter: 'ALL', target, search: '', items };
           } catch (e) {
