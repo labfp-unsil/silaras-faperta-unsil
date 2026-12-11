@@ -1976,22 +1976,14 @@ export function createDocGeneratorMixin() {
       doc.line(marginX, 33.5, pageWidth - marginX, 33.5);
       doc.setLineWidth(0.2);
       doc.line(marginX, 34.5, pageWidth - marginX, 34.5);
+	  
+	  doc.setFont('times', 'bold');
+      doc.setFontSize(12);
+      doc.text('FORMULIR PENGAJUAN PRAKTIKUM TERPADU', pageWidth / 2, 41, { align: 'center' });
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Nomor : ${booking.booking_id || '-'}`, pageWidth / 2, 46, { align: 'center' });
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11.5);
-      doc.text('FORMULIR PENGAJUAN PRAKTIKUM TERPADU', pageWidth / 2, 42, { align: 'center' });
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.text(`No. Dokumen      : ${booking.booking_id || '-'}`, marginX, 49);
-      doc.text(`Laboratorium     : ${booking.lab_name || booking.lab_id || '-'}`, marginX, 54);
-      doc.text(`Jadwal           : ${String(booking.booking_date || '').slice(0, 10)} (${booking.start_time || ''} - ${booking.end_time || ''})`, marginX, 59);
-      doc.text(`Mata Kuliah      : ${booking.activity_title || '-'}`, marginX, 64);
-      doc.text(`Acara / Modul    : ${booking.acara || '-'}`, marginX, 69);
-      doc.text(`Pemohon / PJ     : ${booking.pic_name || '-'} (${booking.unit_prodi || '-'})`, marginX, 74);
-      doc.text(`Dosen Pengampu   : ${booking.supervisor_name || '-'}`, marginX, 79);
-
-      let y = 84;
       let parsedUserNote = '';
       const rawNoteStr = String(booking.notes || '').trim();
       if (rawNoteStr.startsWith('{')) {
@@ -2003,9 +1995,28 @@ export function createDocGeneratorMixin() {
         parsedUserNote = rawNoteStr;
       }
       const displayNote = parsedUserNote || '-';
-      const noteLines = doc.splitTextToSize(`Catatan          : ${displayNote}`, contentWidth);
-      doc.text(noteLines, marginX, y);
-      y += noteLines.length * 4.5 + 3;
+
+      let y = 53;
+      const metaRows = [
+        ['Laboratorium', booking.lab_name || booking.lab_id || '-'],
+        ['Jadwal', `${String(booking.booking_date || '').slice(0, 10)} (${booking.start_time || ''} - ${booking.end_time || ''})`],
+        ['Mata Kuliah', booking.activity_title || '-'],
+        ['Acara/Modul', booking.acara || '-'],
+        ['Pemohon / PJ', `${booking.pic_name || '-'} (${booking.unit_prodi || '-'})`],
+        ['Dosen Pengampu', booking.supervisor_name || '-'],
+        ['Catatan', displayNote],
+      ];
+
+      doc.setFontSize(10);
+      for (const [label, val] of metaRows) {
+        doc.setFont('times', 'normal');
+        doc.text(label, marginX, y);
+        doc.text(':', marginX + 32, y);
+        const wrappedVal = doc.splitTextToSize(String(val), contentWidth - 35);
+        doc.text(wrappedVal, marginX + 35, y);
+        y += Math.max(5.2, wrappedVal.length * 4.8);
+      }
+      y += 2;
 
       const addSection = (title, head, body, alwaysShow = false) => {
         const finalBody = Array.isArray(body) ? body : [];
@@ -2029,10 +2040,14 @@ export function createDocGeneratorMixin() {
       };
 
       const eqItems = booking.equipment_items || [];
+      const sectionABody = eqItems.length > 0
+        ? eqItems.map((it, i) => [i + 1, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || 'Unit', 'Baik'])
+        : [['-', 'Tidak ada peminjaman peralatan laboratorium', '-', '-', '-']];
       addSection(
         'A. Peminjaman Peralatan Laboratorium',
         ['No', 'Nama Alat', 'Jumlah', 'Satuan', 'Keterangan'],
-        eqItems.map((it, i) => [i + 1, it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || 'Unit', 'Baik'])
+        sectionABody,
+        true
       );
 
       const combinedLabMats = [
@@ -2050,10 +2065,14 @@ export function createDocGeneratorMixin() {
       );
 
       const whItems = booking.warehouse_items || [];
+      const sectionCBody = whItems.length > 0
+        ? whItems.map((it, i) => [i + 1, it.category || (it.is_fresh_po ? 'Bahan Segar' : 'Gudang'), it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
+        : [['-', '-', 'Tidak ada permintaan barang gudang / PO bahan segar', '-', '-']];
       addSection(
         'C. Permintaan Barang Gudang & PO Bahan Segar',
         ['No', 'Jenis', 'Nama Barang', 'Jumlah', 'Satuan'],
-        whItems.map((it, i) => [i + 1, it.category || (it.is_fresh_po ? 'Bahan Segar' : 'Gudang'), it.item_name || it.item_id, it.qty ?? it.qty_requested ?? 0, it.unit || '-'])
+        sectionCBody,
+        true
       );
 
       // Helper pembangkit QR Code HD & Checksum Keaslian Dokumen (Identik dengan Peminjaman Alat)
@@ -2188,18 +2207,7 @@ export function createDocGeneratorMixin() {
         doc.setTextColor(0, 0, 0);
       };
 
-      // Data Penandatangan Kiri: Laboran / Kepala Lab (Petugas Serah Terima / Verifikasi)
-      const officerName = String(
-        booking.handover_by || booking.approved_by || booking.verified_by || defaultLaboran || defaultKalab || '........................................'
-      ).trim();
-      const officerUser = findUser(null, officerName);
-      const officerEmail = String(officerUser.email || labInfo.pic_email || 'laboran.fp@unsil.ac.id').trim();
-      const statusNorm = String(booking.status || '').trim().toLowerCase();
-      const isOfficerSigned =
-        ['approved', 'approved_kalab', 'in_use', 'in_progress', 'completed'].includes(statusNorm) ||
-        Boolean(booking.handover_by || booking.handover_at || booking.approved_by || booking.approved_at || booking.verified_by || booking.verified_at);
-
-      // Data Penandatangan Kanan: Pemohon / Penanggung Jawab
+      // Data Penandatangan Tunggal: Pemohon / Penanggung Jawab
       const pemohonUser = findUser(booking.user_id, booking.pic_name);
       const signerName = String(booking.pic_name || pemohonUser.full_name || this.session?.full_name || '-').trim();
       const signerEmail = String(
@@ -2210,30 +2218,14 @@ export function createDocGeneratorMixin() {
         'fp@unsil.ac.id'
       ).trim();
 
-      // Posisi 2 Kolom Sejajar
-      const leftColX = marginX + contentWidth * 0.25;
       const rightColX = marginX + contentWidth * 0.75;
 
       doc.setFont('times', 'normal');
       doc.setFontSize(10);
-      doc.text('Mengetahui / Serah Terima,', leftColX, y + 4, { align: 'center' });
-      doc.text('Laboran / Kepala Lab', leftColX, y + 9, { align: 'center' });
-
       doc.text(`Tasikmalaya, ${tglSurat}`, rightColX, y + 4, { align: 'center' });
       doc.text('Pemohon / Penanggung Jawab', rightColX, y + 9, { align: 'center' });
 
       const boxY = y + 11.5;
-
-      // Stempel Kolom Kiri (Laboran / Kepala Lab)
-      drawPraktikumESignStamp({
-        centerX: leftColX,
-        topY: boxY,
-        roleLabel: 'Petugas Serah Terima',
-        signerName: officerName,
-        signerEmail: officerEmail,
-        signedAt: booking.handover_at || booking.approved_at || booking.verified_at || booking.updated_at || booking.created_at,
-        isSigned: isOfficerSigned,
-      });
 
       // Stempel Kolom Kanan (Pemohon / Penanggung Jawab)
       drawPraktikumESignStamp({
@@ -2249,17 +2241,10 @@ export function createDocGeneratorMixin() {
       const nameY = boxY + stampH + 4.5;
       doc.setFont('times', 'bold');
       doc.setFontSize(10);
-      doc.text(`( ${officerName} )`, leftColX, nameY, { align: 'center' });
       doc.text(`( ${signerName} )`, rightColX, nameY, { align: 'center' });
 
       doc.setFont('times', 'italic');
       doc.setFontSize(8.5);
-      doc.text(
-        isOfficerSigned ? 'Diverifikasi Elektronik (Google Auth)' : 'Menunggu Verifikasi Petugas',
-        leftColX,
-        nameY + 4.2,
-        { align: 'center' }
-      );
       doc.text('Ditandatangani Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
 
       // Bentuk Base64 PDF bersih (identik dengan generateEquipmentLoanDoc)
