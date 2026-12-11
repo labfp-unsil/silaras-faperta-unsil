@@ -827,7 +827,7 @@ export function createDocGeneratorMixin() {
       doc.text('Status Permohonan:', marginX + 3, y + 5);
       doc.setFont('times', 'normal');
       const statusHeaderLabel = isPracticumBooking
-        ? `SERAH TERIMA PRAKTIKUM (${statusDisplay})`
+        ? 'DIBOOKING UNTUK KEGIATAN PRAKTIKUM'
         : `DISETUJUI ${jabatanPenyetuju.toUpperCase()} (${statusDisplay})`;
       doc.text(statusHeaderLabel, marginX + 34, y + 5);
 
@@ -1333,9 +1333,10 @@ export function createDocGeneratorMixin() {
       doc.setFontSize(9.5);
       doc.text('Status Permohonan:', marginX + 3, y + 5);
       doc.setFont('times', 'normal');
-      const statusHeaderLabel = isPracticumBooking
-        ? 'DIBOOKING UNTUK KEGIATAN PRAKTIKUM'
+      const statusHeaderLabel = isPracticumUsageHeader
+        ? 'DIGUNAKAN UNTUK KEGIATAN PRAKTIKUM'
         : `DISETUJUI ${jabatanPenyetuju.toUpperCase()} (${statusDisplay})`;
+      doc.text(statusHeaderLabel, marginX + 34, y + 5);
 
       const tataTertib = 'Pemohon wajib menggunakan Alat Pelindung Diri (APD) standar, membaca Lembar Data Keselamatan Bahan (MSDS/SDS) sebelum bekerja, menggunakan bahan sesuai takaran yang disetujui, serta menangani sisa bahan/limbah kimia sesuai prosedur K3 laboratorium.';
       const wrappedRules = doc.splitTextToSize(tataTertib, contentWidth - 6);
