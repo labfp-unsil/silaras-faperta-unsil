@@ -197,12 +197,26 @@ export function createTransactionModule() {
 				  status: res?.status || 'completed'
 				});
 				if (docPayload?.base64DataUrl) {
-				  await this.runGas('apiAttachUsageDocument', this.session.token, usageId, docPayload.base64DataUrl, docPayload.fileName);
-				  await this.loadWorkspaceBundle(true);
+				  const uploadRes = await this.runGas(
+					'apiAttachUsageDocument',
+					this.session.token,
+					usageId,
+					docPayload.base64DataUrl,
+					docPayload.fileName
+				  );
+				  if (uploadRes?.success) {
+					this.showToast('Dokumen PDF Penggunaan Bahan berhasil diarsipkan ke Google Drive.', 'success');
+					await this.loadWorkspaceBundle(true);
+				  } else {
+					this.showToast(uploadRes?.message || 'Gagal mengunggah dokumen PDF ke Google Drive.', 'error');
+				  }
+				} else {
+				  this.showToast('Gagal membuat file PDF Penggunaan Bahan.', 'error');
 				}
 			  }
 			} catch (docErr) {
 			  console.warn('Auto-upload PDF Penggunaan Bahan saat Selesai gagal:', docErr);
+			  this.showToast(docErr?.message || 'Gagal membuat/mengunggah PDF Penggunaan Bahan ke Drive.', 'error');
 			}
 		  }
 		} else {
