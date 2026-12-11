@@ -2629,9 +2629,9 @@
 			</div>
 
 			<div class="flex items-center justify-between pt-2 border-t border-slate-100">
-			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>1 Surat Pengajuan Praktikum Terpadu</b>.</p>
+			  <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-700"></i> Pengajuan akan diterbitkan sebagai <b>2 Dokumen (Penggunaan Ruangan/BKG &amp; Formulir Praktikum Terpadu)</b>.</p>
 			  <button type="button" @click="submitPracticum()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
-				<i class="fa-solid fa-paper-plane mr-1"></i> Buat Pengajuan Praktikum (1 Dokumen)
+				<i class="fa-solid fa-paper-plane mr-1"></i> Buat Pengajuan Praktikum (2 Dokumen)
 			  </button>
 			</div>
 		  </div>
@@ -2729,13 +2729,20 @@
 						  </button>
 
 						  <!-- 8. Unduh Dokumen Terpadu (Arsip Google Drive / Cetak PDF 1 Surat Utuh) -->
-						  <button type="button"
-							@click.stop.prevent="generateUnifiedPraktikumPdf(pkg)"
-							:title="pkg.booking_doc_url ? 'Unduh Dokumen Arsip Google Drive (.pdf)' : 'Unduh Surat Pengajuan Praktikum Terpadu (.pdf)'"
-							class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1">
-							<i class="fa-brands fa-google-drive" x-show="pkg.booking_doc_url"></i>
-							<i class="fa-solid fa-file-pdf" x-show="!pkg.booking_doc_url"></i>
-							<span x-text="pkg.booking_doc_url ? 'Dokumen Drive' : 'Unduh Dokumen'"></span>
+						  <!-- Tombol 1: Dokumen Penggunaan Ruangan (BKG) -->
+						  <button
+						    @click="generateRoomBookingDoc(pkg)"
+						    :title="pkg.booking_doc_url ? 'Unduh Dokumen Penggunaan Ruangan / BKG (.pdf)' : 'Buat & Unduh Dokumen Penggunaan Ruangan (.pdf)'"
+						    class="px-2 py-1 text-xs rounded bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200">
+						    <i class="fa-solid fa-door-open mr-1"></i> BKG
+						  </button>
+
+						  <!-- Tombol 2: Formulir Pengajuan Praktikum Terpadu -->
+						  <button
+						    @click="generateUnifiedPraktikumPdf(pkg)"
+						    :title="pkg.practicum_doc_url ? 'Unduh Formulir Praktikum Terpadu dari Google Drive (.pdf)' : 'Buat & Unduh Formulir Praktikum Terpadu (.pdf)'"
+						    class="px-2 py-1 text-xs rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+						    <i class="fa-solid fa-file-pdf mr-1"></i> Praktikum
 						  </button>
 
 						  <!-- 9. Batalkan (Pemohon saat masih antre) -->
