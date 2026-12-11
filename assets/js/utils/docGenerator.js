@@ -1937,8 +1937,8 @@ export function createDocGeneratorMixin() {
       const returnDataUrl = Boolean(options?.returnDataUrl);
 
       // Jika sudah ada arsip resmi di Google Drive dan user mengklik tombol Dokumen Drive
-      if (!returnDataUrl && booking.booking_doc_url && /^https?:\/\//i.test(String(booking.booking_doc_url))) {
-        const rawUrl = String(booking.booking_doc_url).trim();
+      if (!returnDataUrl && booking.practicum_doc_url && /^https?:\/\//i.test(String(booking.practicum_doc_url))) {
+        const rawUrl = String(booking.practicum_doc_url).trim();
         const idMatch = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
         const directUrl = idMatch && idMatch[1]
           ? `https://drive.google.com/uc?export=download&id=${idMatch[1]}`
@@ -1948,7 +1948,7 @@ export function createDocGeneratorMixin() {
         a.href = directUrl;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.download = `Formulir_Praktikum_Terpadu_${booking.booking_id || 'SILARAS'}.pdf`;
+        a.download = `Formulir_Praktikum_Terpadu_${booking.practicum_doc_url || 'SILARAS'}.pdf`;
         a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
