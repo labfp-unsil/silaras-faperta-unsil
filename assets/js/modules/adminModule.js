@@ -153,6 +153,7 @@ export function createAdminModule() {
             pinjam_alat: ['Admin', 'Laboran', 'Kepala Laboratorium', 'User'],
             guna_bahan: ['Admin', 'Laboran', 'Kepala Laboratorium', 'User'],
             booking_ruang: ['Admin', 'Laboran', 'Kepala Laboratorium', 'User'],
+            pengajuan_praktikum: ['Admin', 'Laboran', 'Kepala Laboratorium', 'User'],
             verifikasi: ['Admin', 'Laboran', 'Kepala Laboratorium'],
             laporan: ['Admin', 'Petugas Gudang', 'Laboran', 'Kepala Laboratorium'],
             audit: ['Admin', 'Kepala Laboratorium'],
