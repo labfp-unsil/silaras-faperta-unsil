@@ -2650,8 +2650,10 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">Jenis & Lokasi Lahan *</label>
                 <select x-model="landRentalForm.land_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
                   <option value="">-- Pilih Lahan --</option>
-                  <template x-for="la in getLandAreasList().filter(x => x.status !== 'inactive')" :key="la.land_id">
-                    <option :value="la.land_id" x-text="la.land_type + ' — ' + la.land_name + ' (Maks. ' + Number(la.total_area_m2 || 0).toLocaleString('id-ID') + ' m²)'"></option>
+                  <template x-for="la in getLandAreasList().filter(x => String(x.status || 'active').trim().toLowerCase() !== 'inactive')" :key="la.land_id">
+                    <option :value="la.land_id"
+                            :selected="landRentalForm.land_id === la.land_id"
+                            x-text="la.land_type + ' — ' + la.land_name + ' (Maks. ' + Number(la.total_area_m2 || 0).toLocaleString('id-ID') + ' m²)'"></option>
                   </template>
                 </select>
               </div>
@@ -2668,11 +2670,18 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai Sewa *</label>
-                <input type="date" x-model="landRentalForm.start_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                <input type="date"
+                       x-model="landRentalForm.start_date"
+                       @change="onLandStartDateChange()"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai Sewa *</label>
-                <input type="date" x-model="landRentalForm.end_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                <input type="date"
+                       x-model="landRentalForm.end_date"
+                       :min="landRentalForm.start_date"
+                       @change="onLandEndDateChange()"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kegiatan *</label>
