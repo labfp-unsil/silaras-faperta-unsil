@@ -1997,27 +1997,97 @@ export function createDocGeneratorMixin() {
 
     async exportWarehouseInLogPdf() {
       try {
-        const rows = this.flattenedWarehouseInLogs();
-        if (!rows || rows.length === 0) {
-          this.showToast('Tidak ada data Log Barang Masuk untuk diekspor.', 'error');
+        const jsPDF = window.jspdf?.jsPDF;
+        if (!jsPDF) {
+          throw new Error('Pustaka jsPDF belum dimuat. Muat ulang halaman dan coba lagi.');
+        }
+
+        const opt = this.whLogReportModal || {};
+        const isMonthly = opt.period_type !== 'YEARLY';
+        const monthNames = {
+          '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+          '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+          '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const targetYear = String(opt.year || new Date().getFullYear());
+        const targetMonth = isMonthly ? String(opt.month || '01').padStart(2, '0') : 'ALL';
+
+        const rawRows = this.flattenedWarehouseInLogs({
+          month: targetMonth,
+          year: targetYear,
+          category: opt.category || 'ALL',
+          search: ''
+        });
+        if (!rawRows || rawRows.length === 0) {
+          this.showToast('Tidak ada data Log Barang Masuk pada periode yang dipilih untuk diekspor.', 'error');
           return;
         }
-        const { jsPDF } = window.jspdf;
+
+        const rows = [...rawRows].sort((a, b) =>
+          String(a.trx_date || '').localeCompare(String(b.trx_date || '')) ||
+          String(a.trx_id || '').localeCompare(String(b.trx_id || ''))
+        );
+
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 14;
+        const contentWidth = pageWidth - marginX * 2;
+        let y = 11;
 
+        // 1. Kop Surat Resmi Universitas Siliwangi - Fakultas Pertanian (Kampus 2 Mugarsari)
+        const logoUrl = await this.getUnsilLogoDataUrl();
+        if (logoUrl) {
+          try {
+            doc.addImage(logoUrl, 'PNG', marginX + 24, y, 28, 28);
+          } catch (_) {}
+        }
+
+        const textCenterX = pageWidth / 2 + 12;
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('times', 'normal');
+        doc.setFontSize(12);
+        doc.text('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', textCenterX, y + 4.5, { align: 'center' });
+        doc.setFontSize(13.5);
+        doc.text('UNIVERSITAS SILIWANGI', textCenterX, y + 10, { align: 'center' });
+        doc.setFont('times', 'bold');
+        doc.setFontSize(12.5);
+        doc.text('FAKULTAS PERTANIAN', textCenterX, y + 15.2, { align: 'center' });
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(8.5);
+        doc.text('Kampus 2, Jalan Tamansari, Kelurahan Mugarsari, Kecamatan Tamansari, Kota Tasikmalaya, Kode Pos 46191', textCenterX, y + 20, { align: 'center' });
+        doc.text('Telepon (0265) 330634, 333092 Faksimil (0265) 325812 | Laman: http://unsil.ac.id/fakultas/fakultas-pertanian/ | Pos-el: fp@unsil.ac.id', textCenterX, y + 24, { align: 'center' });
+
+        y += 29;
+        doc.setLineWidth(0.8);
+        doc.line(marginX, y, pageWidth - marginX, y);
+
+        // 2. Judul & Periode Laporan
+        const periodLabel = isMonthly
+          ? `Bulan ${monthNames[targetMonth] || targetMonth} Tahun ${targetYear}`
+          : `Tahun ${targetYear}`;
+        const catLabel = opt.category && opt.category !== 'ALL' ? opt.category : 'Semua Kategori (Alat, Bahan, Bahan Kimia)';
+
+        y += 7;
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(13);
-        doc.text('LOG BARANG MASUK — GUDANG & STOK PUSAT', 148.5, 16, { align: 'center' });
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
-        doc.text('Fakultas Pertanian Universitas Siliwangi', 148.5, 22, { align: 'center' });
-        doc.setFontSize(9);
-        doc.text(`Tanggal Cetak: ${todayStr} | Dicetak oleh: ${this.session?.full_name || '-'}`, 14, 30);
+        doc.setFontSize(11.5);
+        doc.text('LAPORAN LOG BARANG MASUK PERSEDIAAN', pageWidth / 2, y, { align: 'center' });
+        doc.text('GUDANG LABORATORIUM', pageWidth / 2, y + 5, { align: 'center' });
 
+        y += 11.5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text('Periode Laporan', marginX, y);
+        doc.text(`: ${periodLabel}`, marginX + 34, y);
+        doc.text('Kategori Barang', marginX, y + 4.8);
+        doc.text(`: ${catLabel}`, marginX + 34, y + 4.8);
+
+        // 3. Tabel Log Barang Masuk
         doc.autoTable({
-          startY: 34,
-          head: [['No', 'ID Transaksi', 'Tanggal', 'Kategori', 'Kode & Nama Barang', 'Detail / Batch / Exp', 'Jumlah', 'Petugas']],
+          startY: y + 8,
+          margin: { left: marginX, right: marginX },
+          head: [['No', 'ID Transaksi', 'Tanggal', 'Kategori', 'Kode & Nama Barang', 'Spek / Batch / Info', 'Jumlah Masuk', 'Petugas']],
           body: rows.map((r, idx) => [
             idx + 1,
             r.trx_id || '-',
@@ -2028,12 +2098,75 @@ export function createDocGeneratorMixin() {
             `${r.qty} ${r.unit || ''}`.trim(),
             r.created_by || '-',
           ]),
-          styles: { fontSize: 8, cellPadding: 2 },
-          headStyles: { fillColor: [6, 78, 59], textColor: 255, fontStyle: 'bold' },
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8,
+            cellPadding: 2.2,
+            valign: 'middle',
+            textColor: [15, 23, 42],
+            lineColor: [148, 163, 184],
+            lineWidth: 0.2
+          },
+          headStyles: {
+            fillColor: [6, 78, 59],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center',
+            valign: 'middle'
+          },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            1: { cellWidth: 28 },
+            2: { halign: 'center', cellWidth: 24 },
+            3: { cellWidth: 24 },
+            4: { cellWidth: 65 },
+            5: { cellWidth: 56 },
+            6: { halign: 'center', cellWidth: 26 },
+            7: { cellWidth: 36 }
+          }
         });
 
-        const fileName = `Log_Barang_Masuk_Gudang_${todayStr}.pdf`;
+        // 4. Blok Tanda Tangan: Mengetahui Kasubag Umum (Kiri) & Petugas Gudang (Kanan)
+        let signY = (doc.lastAutoTable?.finalY || 110) + 10;
+        if (signY + 44 > pageHeight - 12) {
+          doc.addPage();
+          signY = 20;
+        }
+
+        const now = new Date();
+        const printDateStr = `${now.getDate()} ${monthNames[String(now.getMonth() + 1).padStart(2, '0')]} ${now.getFullYear()}`;
+        const leftX = marginX + 12;
+        const rightX = pageWidth / 2 + 32;
+
+        const kasubagName = String(opt.kasubag_name || '').trim() || '......................................................';
+        const kasubagNip = String(opt.kasubag_nip || '').trim() || '............................................';
+        const officerName = String(opt.officer_name || '').trim() || '..............................................';
+        const officerNip = String(opt.officer_nip || '').trim() || '.......................................';
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text('Mengetahui,', leftX, signY);
+        doc.text('Kepala Sub Bagian Umum', leftX, signY + 5);
+        doc.text('Fakultas Pertanian Universitas Siliwangi,', leftX, signY + 10);
+
+        doc.text(`Tasikmalaya, ${printDateStr}`, rightX, signY);
+        doc.text('Petugas Gudang,', rightX, signY + 5);
+
+        doc.setFont('helvetica', opt.kasubag_name ? 'bold' : 'normal');
+        doc.text(kasubagName, leftX, signY + 34);
+        doc.setFont('helvetica', opt.officer_name ? 'bold' : 'normal');
+        doc.text(officerName, rightX, signY + 34);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${kasubagNip}`, leftX, signY + 39);
+        doc.text(`NIP. ${officerNip}`, rightX, signY + 39);
+
+        const suffix = isMonthly ? `${targetYear}_${targetMonth}` : `TAHUN_${targetYear}`;
+        const fileName = `Laporan_Log_Barang_Masuk_Gudang_${suffix}.pdf`;
         doc.save(fileName);
+        this.whLogReportModal.open = false;
 
         try {
           const pdfDataUrl = doc.output('datauristring');
@@ -2056,24 +2189,92 @@ export function createDocGeneratorMixin() {
 
     async exportWarehouseOutLogPdf() {
       try {
-        const logs = this.filteredWarehouseOutLogs();
-        if (!logs || logs.length === 0) {
-          this.showToast('Tidak ada data Log Barang Keluar untuk diekspor.', 'error');
+        const jsPDF = window.jspdf?.jsPDF;
+        if (!jsPDF) {
+          throw new Error('Pustaka jsPDF belum dimuat. Muat ulang halaman dan coba lagi.');
+        }
+
+        const opt = this.whLogReportModal || {};
+        const isMonthly = opt.period_type !== 'YEARLY';
+        const monthNames = {
+          '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+          '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+          '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const targetYear = String(opt.year || new Date().getFullYear());
+        const targetMonth = isMonthly ? String(opt.month || '01').padStart(2, '0') : 'ALL';
+
+        const rawLogs = this.filteredWarehouseOutLogs({
+          month: targetMonth,
+          year: targetYear,
+          category: opt.category || 'ALL',
+          search: ''
+        });
+        if (!rawLogs || rawLogs.length === 0) {
+          this.showToast('Tidak ada data Log Barang Keluar pada periode yang dipilih untuk diekspor.', 'error');
           return;
         }
-        const { jsPDF } = window.jspdf;
+
+        const logs = [...rawLogs].sort((a, b) =>
+          String(a.trx_date || '').localeCompare(String(b.trx_date || '')) ||
+          String(a.trx_id || '').localeCompare(String(b.trx_id || ''))
+        );
+
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 14;
+        let y = 11;
 
+        // 1. Kop Surat Resmi Universitas Siliwangi - Fakultas Pertanian (Kampus 2 Mugarsari)
+        const logoUrl = await this.getUnsilLogoDataUrl();
+        if (logoUrl) {
+          try {
+            doc.addImage(logoUrl, 'PNG', marginX + 24, y, 28, 28);
+          } catch (_) {}
+        }
+
+        const textCenterX = pageWidth / 2 + 12;
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('times', 'normal');
+        doc.setFontSize(12);
+        doc.text('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', textCenterX, y + 4.5, { align: 'center' });
+        doc.setFontSize(13.5);
+        doc.text('UNIVERSITAS SILIWANGI', textCenterX, y + 10, { align: 'center' });
+        doc.setFont('times', 'bold');
+        doc.setFontSize(12.5);
+        doc.text('FAKULTAS PERTANIAN', textCenterX, y + 15.2, { align: 'center' });
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(8.5);
+        doc.text('Kampus 2, Jalan Tamansari, Kelurahan Mugarsari, Kecamatan Tamansari, Kota Tasikmalaya, Kode Pos 46191', textCenterX, y + 20, { align: 'center' });
+        doc.text('Telepon (0265) 330634, 333092 Faksimil (0265) 325812 | Laman: http://unsil.ac.id/fakultas/fakultas-pertanian/ | Pos-el: fp@unsil.ac.id', textCenterX, y + 24, { align: 'center' });
+
+        y += 29;
+        doc.setLineWidth(0.8);
+        doc.line(marginX, y, pageWidth - marginX, y);
+
+        // 2. Judul & Periode Laporan
+        const periodLabel = isMonthly
+          ? `Bulan ${monthNames[targetMonth] || targetMonth} Tahun ${targetYear}`
+          : `Tahun ${targetYear}`;
+        const catLabel = opt.category && opt.category !== 'ALL' ? opt.category : 'Semua Kategori (Alat, Bahan, Bahan Kimia)';
+
+        y += 7;
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(13);
-        doc.text('LOG BARANG KELUAR — GUDANG & STOK PUSAT', 148.5, 16, { align: 'center' });
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
-        doc.text('Fakultas Pertanian Universitas Siliwangi', 148.5, 22, { align: 'center' });
-        doc.setFontSize(9);
-        doc.text(`Tanggal Cetak: ${todayStr} | Dicetak oleh: ${this.session?.full_name || '-'}`, 14, 30);
+        doc.setFontSize(11.5);
+        doc.text('LAPORAN LOG BARANG KELUAR PERSEDIAAN', pageWidth / 2, y, { align: 'center' });
+        doc.text('GUDANG LABORATORIUM', pageWidth / 2, y + 5, { align: 'center' });
 
+        y += 11.5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text('Periode Laporan', marginX, y);
+        doc.text(`: ${periodLabel}`, marginX + 34, y);
+        doc.text('Kategori Barang', marginX, y + 4.8);
+        doc.text(`: ${catLabel}`, marginX + 34, y + 4.8);
+
+        // 3. Tabel Log Barang Keluar
         const bodyRows = [];
         let no = 1;
         for (const t of logs) {
@@ -2094,15 +2295,79 @@ export function createDocGeneratorMixin() {
         }
 
         doc.autoTable({
-          startY: 34,
+          startY: y + 8,
+          margin: { left: marginX, right: marginX },
           head: [['No', 'ID Transaksi', 'Tanggal', 'Lab Tujuan', 'Pengambil', 'Mata Kuliah / Kegiatan', 'Rincian Barang Keluar', 'Petugas']],
           body: bodyRows,
-          styles: { fontSize: 8, cellPadding: 2 },
-          headStyles: { fillColor: [6, 78, 59], textColor: 255, fontStyle: 'bold' },
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8,
+            cellPadding: 2.2,
+            valign: 'middle',
+            textColor: [15, 23, 42],
+            lineColor: [148, 163, 184],
+            lineWidth: 0.2
+          },
+          headStyles: {
+            fillColor: [6, 78, 59],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center',
+            valign: 'middle'
+          },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            1: { cellWidth: 28 },
+            2: { halign: 'center', cellWidth: 23 },
+            3: { cellWidth: 38 },
+            4: { cellWidth: 34 },
+            5: { cellWidth: 38 },
+            6: { cellWidth: 66 },
+            7: { cellWidth: 32 }
+          }
         });
 
-        const fileName = `Log_Barang_Keluar_Gudang_${todayStr}.pdf`;
+        // 4. Blok Tanda Tangan: Mengetahui Kasubag Umum (Kiri) & Petugas Gudang (Kanan)
+        let signY = (doc.lastAutoTable?.finalY || 110) + 10;
+        if (signY + 44 > pageHeight - 12) {
+          doc.addPage();
+          signY = 20;
+        }
+
+        const now = new Date();
+        const printDateStr = `${now.getDate()} ${monthNames[String(now.getMonth() + 1).padStart(2, '0')]} ${now.getFullYear()}`;
+        const leftX = marginX + 12;
+        const rightX = pageWidth / 2 + 32;
+
+        const kasubagName = String(opt.kasubag_name || '').trim() || '......................................................';
+        const kasubagNip = String(opt.kasubag_nip || '').trim() || '............................................';
+        const officerName = String(opt.officer_name || '').trim() || '..............................................';
+        const officerNip = String(opt.officer_nip || '').trim() || '.......................................';
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text('Mengetahui,', leftX, signY);
+        doc.text('Kepala Sub Bagian Umum', leftX, signY + 5);
+        doc.text('Fakultas Pertanian Universitas Siliwangi,', leftX, signY + 10);
+
+        doc.text(`Tasikmalaya, ${printDateStr}`, rightX, signY);
+        doc.text('Petugas Gudang,', rightX, signY + 5);
+
+        doc.setFont('helvetica', opt.kasubag_name ? 'bold' : 'normal');
+        doc.text(kasubagName, leftX, signY + 34);
+        doc.setFont('helvetica', opt.officer_name ? 'bold' : 'normal');
+        doc.text(officerName, rightX, signY + 34);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${kasubagNip}`, leftX, signY + 39);
+        doc.text(`NIP. ${officerNip}`, rightX, signY + 39);
+
+        const suffix = isMonthly ? `${targetYear}_${targetMonth}` : `TAHUN_${targetYear}`;
+        const fileName = `Laporan_Log_Barang_Keluar_Gudang_${suffix}.pdf`;
         doc.save(fileName);
+        this.whLogReportModal.open = false;
 
         try {
           const pdfDataUrl = doc.output('datauristring');
