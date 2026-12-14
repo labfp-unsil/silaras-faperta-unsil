@@ -44,6 +44,55 @@ export function createTransactionModule() {
       equipment_items: []
     },
 
+    // 1B. FORM PENYEWAAN LAHAN PER METER PERSEGI (Lahan Kering 3.047 m², Lahan Basah 3.488 m², Rumah Kaca 300 m²)
+    landRentalForm: {
+      land_id: '',
+      renter_name: '',
+      unit_prodi: '',
+      rental_scope: 'Internal',
+      activity_type: 'Penelitian',
+      activity_title: '',
+      supervisor_name: '', // Dosen Pembimbing (Mengetahui)
+      area_m2: 10,
+      start_date: new Date().toISOString().slice(0, 10),
+      end_date: new Date().toISOString().slice(0, 10),
+      notes: ''
+    },
+
+    getSelectedLandInfo() {
+      const defaults = [
+        { land_id: 'LND-KERING', land_type: 'Lahan Kering', land_name: 'Lahan Kering Percobaan Faperta', total_area_m2: 3047 },
+        { land_id: 'LND-BASAH', land_type: 'Lahan Basah', land_name: 'Lahan Basah / Sawah Percobaan Faperta', total_area_m2: 3488 },
+        { land_id: 'LND-GH', land_type: 'Rumah Kaca', land_name: 'Rumah Kaca (Greenhouse) Faperta', total_area_m2: 300 },
+      ];
+      const list = (this.dashData?.land_areas || []).length > 0 ? this.dashData.land_areas : defaults;
+      return list.find((l) => l.land_id === this.landRentalForm.land_id) || null;
+    },
+
+    getLandQuotaStats() {
+      const info = this.getSelectedLandInfo();
+      if (!info) return { total: 0, used: 0, remaining: 0 };
+      const total = Number(info.total_area_m2 || 0);
+      const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
+      if (!sDate || !eDate || sDate > eDate) return { total, used: 0, remaining: total };
+
+      const used = (this.dashData?.land_rentals || [])
+        .filter((r) =>
+          r.land_id === info.land_id &&
+          ['pending_verification', 'verified_laboran', 'approved'].includes(r.status) &&
+          String(r.start_date || '').slice(0, 10) <= eDate &&
+          String(r.end_date || '').slice(0, 10) >= sDate
+        )
+        .reduce((acc, r) => acc + Number(r.area_m2 || 0), 0);
+
+      return {
+        total,
+        used: Number(used.toFixed(2)),
+        remaining: Math.max(0, Number((total - used).toFixed(2)))
+      };
+    },
+
     // 2. FORM KHUSUS PENGAJUAN PRAKTIKUM TERPADU (1 Dokumen & 1 Jalur Persetujuan)
     practicumForm: {
       lab_id: '',
@@ -867,6 +916,78 @@ export function createTransactionModule() {
       }
     },
 
+    // SUBMIT 1B: PENYEWAAN LAHAN PER METER PERSEGI
+    async submitLandRental() {
+      const landInfo = this.getSelectedLandInfo();
+      if (!landInfo) {
+        this.showToast('Silakan pilih jenis lahan terlebih dahulu (Lahan Kering / Lahan Basah / Rumah Kaca).', 'error');
+        return;
+      }
+      if (!this.landRentalForm.activity_title || !String(this.landRentalForm.activity_title).trim()) {
+        this.showToast('Judul / Tujuan kegiatan penyewaan lahan wajib diisi.', 'error');
+        return;
+      }
+      const reqArea = Number(this.landRentalForm.area_m2 || 0);
+      const quota = this.getLandQuotaStats();
+      if (!Number.isFinite(reqArea) || reqArea <= 0) {
+        this.showToast('Luas lahan yang disewa harus lebih besar dari 0 m².', 'error');
+        return;
+      }
+      if (reqArea > quota.remaining) {
+        this.showToast(`Luas diminta (${reqArea} m²) melebihi sisa kuota tersedia (${quota.remaining} m² dari total ${quota.total} m²).`, 'error');
+        return;
+      }
+
+      try {
+        const res = await this.runGas('apiCreateLandRental', this.session.token, {
+          ...this.landRentalForm,
+          renter_name: this.landRentalForm.renter_name || this.session?.full_name || '-',
+          renter_nim_nip: this.session?.nim_nip || '-',
+          unit_prodi: this.landRentalForm.unit_prodi || this.session?.unit_prodi || '-',
+        });
+        const createdRentalId = res?.rental_id;
+        if (createdRentalId && typeof this.generateLandRentalDoc === 'function') {
+          try {
+            const generated = await this.generateLandRentalDoc({
+              ...this.landRentalForm,
+              rental_id: createdRentalId,
+              land_type: landInfo.land_type,
+              land_name: landInfo.land_name,
+              total_area_m2: landInfo.total_area_m2,
+              renter_name: this.landRentalForm.renter_name || this.session?.full_name || '-',
+              renter_nim_nip: this.session?.nim_nip || '-',
+              unit_prodi: this.landRentalForm.unit_prodi || this.session?.unit_prodi || '-',
+              status: 'pending_verification',
+              created_at: new Date().toISOString(),
+              _skipDownload: true
+            });
+            if (generated?.base64DataUrl) {
+              await this.runGas('apiAttachLandRentalDocument', this.session.token, createdRentalId, generated.base64DataUrl, generated.fileName);
+            }
+          } catch (upErr) {
+            console.warn('Auto-upload PDF Bukti Penyewaan Lahan:', upErr);
+          }
+        }
+        this.showToast(res.message || 'Permohonan penyewaan lahan berhasil dikirim.');
+        this.landRentalForm = {
+          land_id: '',
+          renter_name: this.session?.full_name || '',
+          unit_prodi: String(this.session?.unit_prodi || '').trim() === '-' ? '' : String(this.session?.unit_prodi || '').trim(),
+          rental_scope: 'Internal',
+          activity_type: 'Penelitian',
+          activity_title: '',
+          supervisor_name: '',
+          area_m2: 10,
+          start_date: new Date().toISOString().slice(0, 10),
+          end_date: new Date().toISOString().slice(0, 10),
+          notes: ''
+        };
+        await this.loadWorkspaceBundle(true);
+      } catch (e) {
+        this.showToast(e.message, 'error');
+      }
+    },
+
     // SUBMIT 2: PENGAJUAN PRAKTIKUM TERPADU (1 Dokumen & 1 Antrean Persetujuan)
     async submitPracticum() {
       if (!this.practicumForm.lab_id) {
@@ -1046,10 +1167,38 @@ export function createTransactionModule() {
             if (!ok) return;
           }
           try {
-            const fn = type === 'booking' ? 'apiProcessRoomBookingStep' : (type === 'loan' ? 'apiProcessLoanStep' : 'apiProcessUsageStep');
+            const fn = type === 'land_rental'
+              ? 'apiProcessLandRentalStep'
+              : (type === 'booking' ? 'apiProcessRoomBookingStep' : (type === 'loan' ? 'apiProcessLoanStep' : 'apiProcessUsageStep'));
             const res = await this.runGas(fn, this.session.token, id, step, reason);
 
-            if (type === 'loan' && step === 'approve_kalab') {
+            if (type === 'land_rental' && step === 'approve_kalab') {
+              try {
+                const rentalObj = (this.dashData?.land_rentals || []).find((x) => x.rental_id === id);
+                if (rentalObj && typeof this.buildLandRentalDocPayload === 'function') {
+                  const nowIso = new Date().toISOString();
+                  const enrichedRental = {
+                    ...rentalObj,
+                    status: res.status || 'approved',
+                    approved_by: this.session?.full_name || rentalObj.approved_by,
+                    approved_at: nowIso,
+                    verified_by: rentalObj.verified_by || this.session?.full_name,
+                    verified_at: rentalObj.verified_at || nowIso,
+                  };
+                  const docPayload = await this.buildLandRentalDocPayload(enrichedRental);
+                  if (docPayload?.base64DataUrl) {
+                    const signedUrl = await this.signGeneratedPdfDataUrl(
+                      docPayload.base64DataUrl,
+                      `Bukti Penyewaan Lahan #${id}`
+                    );
+                    await this.runGas('apiAttachLandRentalDocument', this.session.token, id, signedUrl, docPayload.fileName);
+                  }
+                }
+              } catch (docErr) {
+                console.warn('Arsip otomatis Bukti Penyewaan Lahan ke Google Drive gagal:', docErr);
+                this.showToast('Penyewaan lahan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
+              }
+            } else if (type === 'loan' && step === 'approve_kalab') {
               try {
                 const loanObj = (this.dashData?.loans || []).find((x) => x.loan_id === id);
                 if (loanObj && typeof this.buildEquipmentLoanDocPayload === 'function') {
