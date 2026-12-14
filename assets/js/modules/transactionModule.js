@@ -44,23 +44,59 @@ export function createTransactionModule() {
       equipment_items: []
     },
 
-    // 1B. FORM PENYEWAAN LAHAN PER METER PERSEGI (Lahan Kering 3.047 m², Lahan Basah 3.488 m², Rumah Kaca 64 m²)
-    landRentalForm: {
-      land_id: '',
-      renter_name: '',
-      unit_prodi: '',
-      rental_scope: 'Internal',
-      activity_type: 'Penelitian',
-      activity_title: '',
-      supervisor_name: '', // Dosen Pembimbing (Mengetahui)
-      area_m2: 10,
-      start_date: new Date().toISOString().slice(0, 10),
-      end_date: new Date().toISOString().slice(0, 10),
-      notes: ''
+    // Helper hitung tanggal minimal H+N hari kerja (Senin-Jumat)
+    addBusinessDaysYMD(baseYmd, businessDays = 2) {
+      const d = new Date(String(baseYmd).slice(0, 10) + 'T00:00:00');
+      let added = 0;
+      while (added < businessDays) {
+        d.setDate(d.getDate() + 1);
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) added++;
+      }
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayStr = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${dayStr}`;
     },
 
+    getMinLandStartDate() {
+      const now = new Date();
+      const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return this.addBusinessDaysYMD(todayLocal, 2);
+    },
+
+    // 1B. FORM PENYEWAAN LAHAN PER METER PERSEGI (Lahan Kering 3.047 m², Lahan Basah 3.488 m², Rumah Kaca 64 m²)
+    landRentalForm: (() => {
+      const d = new Date();
+      let added = 0;
+      while (added < 2) {
+        d.setDate(d.getDate() + 1);
+        if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+      }
+      const minStart = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        land_id: '',
+        renter_name: '',
+        unit_prodi: '',
+        rental_scope: 'Internal',
+        activity_type: 'Penelitian',
+        activity_title: '',
+        supervisor_name: '', // Dosen Pembimbing (Mengetahui)
+        area_m2: 10,
+        start_date: minStart,
+        end_date: minStart,
+        notes: ''
+      };
+    })(),
+
     onLandStartDateChange() {
-      const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      const minStart = this.getMinLandStartDate();
+      let sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      if (sDate && sDate < minStart) {
+        this.landRentalForm.start_date = minStart;
+        sDate = minStart;
+        this.showToast('Penggunaan lahan diajukan minimal H-2 hari kerja (Senin–Jumat).', 'error');
+      }
       const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
       if (sDate && (!eDate || eDate < sDate)) {
         this.landRentalForm.end_date = sDate;
@@ -1001,10 +1037,17 @@ export function createTransactionModule() {
         this.showToast('Silakan pilih jenis lahan terlebih dahulu (Lahan Kering / Lahan Basah / Rumah Kaca).', 'error');
         return;
       }
+      const minStart = this.getMinLandStartDate();
       const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
       const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
       if (!sDate || !eDate) {
         this.showToast('Tanggal mulai dan tanggal selesai sewa wajib diisi.', 'error');
+        return;
+      }
+      if (sDate < minStart) {
+        this.landRentalForm.start_date = minStart;
+        if (this.landRentalForm.end_date < minStart) this.landRentalForm.end_date = minStart;
+        this.showToast('Penggunaan lahan wajib diajukan minimal H-2 hari kerja (Senin–Jumat) sebelum tanggal mulai.', 'error');
         return;
       }
       if (eDate < sDate) {
@@ -1012,9 +1055,6 @@ export function createTransactionModule() {
         this.showToast('Tanggal selesai sewa tidak boleh lebih awal dari tanggal mulai sewa.', 'error');
         return;
       }
-      if (!this.landRentalForm.activity_title || !String(this.landRentalForm.activity_title).trim()) {
-        this.showToast('Judul / Tujuan kegiatan penyewaan lahan wajib diisi.', 'error');
-        return;
       }
       const reqArea = Number(this.landRentalForm.area_m2 || 0);
       const quota = this.getLandQuotaStats();
@@ -1061,6 +1101,7 @@ export function createTransactionModule() {
           }
         }
         this.showToast(res.message || 'Permohonan penyewaan lahan berhasil dikirim.');
+        const nextMinStart = this.getMinLandStartDate();
         this.landRentalForm = {
           land_id: '',
           renter_name: this.session?.full_name || '',
@@ -1070,8 +1111,8 @@ export function createTransactionModule() {
           activity_title: '',
           supervisor_name: '',
           area_m2: 10,
-          start_date: new Date().toISOString().slice(0, 10),
-          end_date: new Date().toISOString().slice(0, 10),
+          start_date: nextMinStart,
+          end_date: nextMinStart,
           notes: ''
         };
         await this.loadWorkspaceBundle(true);
