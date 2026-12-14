@@ -1055,7 +1055,6 @@ export function createTransactionModule() {
         this.showToast('Tanggal selesai sewa tidak boleh lebih awal dari tanggal mulai sewa.', 'error');
         return;
       }
-      }
       const reqArea = Number(this.landRentalForm.area_m2 || 0);
       const quota = this.getLandQuotaStats();
       if (!Number.isFinite(reqArea) || reqArea <= 0) {
