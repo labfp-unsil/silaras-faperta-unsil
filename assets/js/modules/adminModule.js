@@ -313,7 +313,15 @@ export function createAdminModule() {
 
     openUserModal(u) {
           if (u) {
-            this.userModal = { open: true, data: { ...u, new_password: '' } };
+            const cloned = {
+              ...u,
+              roles: Array.isArray(u.roles) ? [...u.roles] : this.normalizeRoleList(u.roles_json || ['User']),
+              assigned_labs: Array.isArray(u.assigned_labs) ? [...u.assigned_labs] : this.normalizeRoleList(u.assigned_labs_json || []),
+              new_password: ''
+            };
+            delete cloned.roles_json;
+            delete cloned.assigned_labs_json;
+            this.userModal = { open: true, data: cloned };
           } else {
             this.userModal = { open: true, data: { full_name: '', email: '', roles: ['User'], assigned_labs: [], status: 'active', new_password: '' } };
           }
@@ -321,9 +329,16 @@ export function createAdminModule() {
 
     async submitUserModal() {
           try {
-            const res = await this.runGas('apiSaveUserAdmin', this.session.token, this.userModal.data);
+            const payload = {
+              ...this.userModal.data,
+              roles: [...(this.userModal.data.roles || ['User'])],
+              assigned_labs: [...(this.userModal.data.assigned_labs || [])]
+            };
+            delete payload.roles_json;
+            delete payload.assigned_labs_json;
+            const res = await this.runGas('apiSaveUserAdmin', this.session.token, payload);
             this.userModal.open = false;
-            this.showToast(res.message);
+            this.showToast(res.message || 'Pengaturan peran & lokasi pengguna berhasil disimpan.');
             await this.loadAdminSettings();
           } catch (e) { this.showToast(e.message, 'error'); }
         }
