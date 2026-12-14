@@ -97,11 +97,14 @@ export function createWarehouseModule() {
     buildWarehouseStockOpnameRows({ category = 'ALL', month = 'ALL', year = 'ALL', search = '' } = {}) {
       const q = String(search || '').toLowerCase().trim();
       const trxs = this.warehouseData?.transactions || [];
+      const currentYear = String(new Date().getFullYear());
 
       const inByKey = new Map();
       const outByKey = new Map();
       const inByItem = new Map();
       const outByItem = new Map();
+      const cumInByKey = new Map();
+      const cumInByItem = new Map();
 
       const matchPeriod = (dateStr) => {
         const d = String(dateStr || '').slice(0, 10);
@@ -118,7 +121,7 @@ export function createWarehouseModule() {
         const d = String(dateStr || '').slice(0, 10);
         if (!d) return true;
         const limitPrefix = month !== 'ALL'
-          ? `${year === 'ALL' ? String(new Date().getFullYear()) : year}-${month}`
+          ? `${year === 'ALL' ? currentYear : year}-${month}`
           : `${year}-12`;
         return d.slice(0, 7) <= limitPrefix;
       };
@@ -138,6 +141,10 @@ export function createWarehouseModule() {
               inByKey.set(key, (inByKey.get(key) || 0) + qty);
               inByItem.set(itemId, (inByItem.get(itemId) || 0) + qty);
             }
+            if (upToEnd) {
+              cumInByKey.set(key, (cumInByKey.get(key) || 0) + qty);
+              cumInByItem.set(itemId, (cumInByItem.get(itemId) || 0) + qty);
+            }
           } else if (t.trx_type === 'OUT') {
             if (upToEnd) {
               outByKey.set(key, (outByKey.get(key) || 0) + qty);
@@ -147,42 +154,35 @@ export function createWarehouseModule() {
         });
       });
 
-      const enriched = (this.warehouseData?.stock || []).filter(st => {
-        if (category && category !== 'ALL' && st.category !== category) return false;
-
-        if (month !== 'ALL' || year !== 'ALL') {
-          const entryDate = String(st.entry_date || st.updated_at || '').slice(0, 10);
-          const itemId = String(st.item_id || '').trim();
-          const key = `${itemId}::${String(st.batch_lot || '').trim()}`;
-          const hasPeriodTrx = (inByKey.get(key) || inByItem.get(itemId) || 0) > 0;
-          if (!matchPeriod(entryDate) && !hasPeriodTrx) return false;
-        }
-
-        if (!q) return true;
-        return (
-          (st.item_name || '').toLowerCase().includes(q) ||
-          (st.item_id || '').toLowerCase().includes(q) ||
-          (st.category || '').toLowerCase().includes(q) ||
-          (st.maker_type_spec || '').toLowerCase().includes(q) ||
-          (st.cas_number || '').toLowerCase().includes(q)
-        );
-      }).map(st => {
+      const enriched = (this.warehouseData?.stock || []).map(st => {
         const itemId = String(st.item_id || '').trim();
         const key = `${itemId}::${String(st.batch_lot || '').trim()}`;
         const isChem = st.category === 'Bahan Kimia';
         const unitLabel = isChem ? (st.qty_unit || 'Botol') : (st.unit || 'Unit');
 
+        const fallbackAcqDate = /^\d{4}$/.test(String(st.acquisition_year || '').trim())
+          ? `${String(st.acquisition_year).trim()}-01-01`
+          : '';
+        const entryDate = String(st.entry_date || fallbackAcqDate || st.updated_at || '').slice(0, 10);
+        const entryYear = /^\d{4}$/.test(entryDate.slice(0, 4)) ? entryDate.slice(0, 4) : currentYear;
+
         const currentAvail = Number(st.qty_available ?? 0);
         const periodIn = inByKey.has(key) ? inByKey.get(key) : (inByItem.get(itemId) || 0);
+        const cumIn = cumInByKey.has(key) ? cumInByKey.get(key) : (cumInByItem.get(itemId) || 0);
         const totalOut = outByKey.has(key) ? outByKey.get(key) : (outByItem.get(itemId) || 0);
 
+        const isCarryover = year !== 'ALL' && entryYear < year;
+        const baseTotal = Number(st.qty_total ?? st.qty_initial ?? currentAvail);
+
         const totalNum = (month === 'ALL' && year === 'ALL')
-          ? Math.max(Number(st.qty_total ?? st.qty_initial ?? 0), currentAvail + totalOut, periodIn)
-          : (periodIn > 0 ? periodIn : Number(st.qty_total ?? st.qty_initial ?? currentAvail));
+          ? Math.max(baseTotal, currentAvail + totalOut, periodIn)
+          : isCarryover
+            ? Math.max(0, (cumIn > 0 ? cumIn : baseTotal) - Math.max(0, totalOut - periodIn))
+            : (periodIn > 0 ? periodIn : baseTotal);
 
         const sisaNum = (month === 'ALL' && year === 'ALL')
           ? currentAvail
-          : Math.max(0, totalNum - totalOut);
+          : Math.max(0, (cumIn > 0 ? cumIn : baseTotal) - totalOut);
 
         const totalDisplay = isChem && st.stock_qty !== undefined
           ? `${totalNum} ${unitLabel} (${Number(st.stock_qty || 0)} ${st.stock_unit || st.unit || ''})`
@@ -194,11 +194,44 @@ export function createWarehouseModule() {
 
         return {
           ...st,
+          _entry_date: entryDate,
+          _entry_year: entryYear,
+          _period_in: periodIn,
+          _is_carryover: isCarryover,
           opname_total_num: totalNum,
           opname_sisa_num: sisaNum,
           opname_total_display: totalDisplay,
           opname_sisa_display: sisaDisplay
         };
+      }).filter(st => {
+        if (category && category !== 'ALL' && st.category !== category) return false;
+
+        const currentAvail = Number(st.qty_available ?? 0);
+
+        // 1. Jika filter tahun = 'ALL' (tampilan default Daftar Stok Gudang):
+        //    Sembunyikan otomatis barang dari tahun-tahun sebelumnya yang stoknya sudah 0 (kosong)
+        if (year === 'ALL') {
+          if (st._entry_year < currentYear && currentAvail <= 0) return false;
+        } else {
+          // 2. Jika filter tahun/bulan tertentu dipilih (termasuk Export Laporan Stok Opname):
+          const enteredInPeriod = matchPeriod(st._entry_date) || st._period_in > 0;
+          if (!enteredInPeriod && !st._is_carryover) return false;
+
+          // Jika barang berasal dari tahun sebelumnya (carryover) dan stoknya sudah 0,
+          // sembunyikan otomatis dari daftar & laporan stok opname tahun berikutnya
+          if (st._is_carryover && (currentAvail <= 0 || st.opname_sisa_num <= 0) && st._period_in <= 0) {
+            return false;
+          }
+        }
+
+        if (!q) return true;
+        return (
+          (st.item_name || '').toLowerCase().includes(q) ||
+          (st.item_id || '').toLowerCase().includes(q) ||
+          (st.category || '').toLowerCase().includes(q) ||
+          (st.maker_type_spec || '').toLowerCase().includes(q) ||
+          (st.cas_number || '').toLowerCase().includes(q)
+        );
       });
 
       return this.sortByItemName(enriched, this.whSortOrder);
