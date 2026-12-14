@@ -121,6 +121,8 @@ export function createTransactionModule() {
         land_name: '',
         location_desc: '',
         total_area_m2: 100,
+        pic_name: '',
+        laboran_name: '',
         status: 'active'
       }
     },
@@ -150,6 +152,8 @@ export function createTransactionModule() {
             land_name: land.land_name || '',
             location_desc: land.location_desc || '',
             total_area_m2: Number(land.total_area_m2 || 0),
+            pic_name: land.pic_name || '',
+            laboran_name: land.laboran_name || '',
             status: land.status || 'active'
           }
         };
@@ -163,6 +167,8 @@ export function createTransactionModule() {
             land_name: '',
             location_desc: '',
             total_area_m2: 100,
+            pic_name: '',
+            laboran_name: '',
             status: 'active'
           }
         };
@@ -434,6 +440,15 @@ export function createTransactionModule() {
           const assigned = Array.isArray(this.session?.assigned_labs) ? this.session.assigned_labs : [];
           if (assigned.length === 0 || assigned.includes('ALL')) return items;
           return items.filter(item => assigned.includes(item.lab_id));
+        },
+
+    filteredLandRentals() {
+          const items = this.dashData?.land_rentals || [];
+          if (this.isSuperAdmin()) return items;
+          const assigned = Array.isArray(this.session?.assigned_labs) ? this.session.assigned_labs : [];
+          const assignedLands = assigned.filter((id) => String(id).startsWith('LND-'));
+          if (assignedLands.length === 0 || assigned.includes('ALL')) return items;
+          return items.filter((r) => assignedLands.includes(r.land_id) || r.user_id === this.session?.user_id);
         },
 
     canApproveKalab() {
