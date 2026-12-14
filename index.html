@@ -2588,12 +2588,54 @@
 			</div>
 		  </div>
 
+          <!-- PANEL PENGELOLA UNIT LAHAN (KHUSUS LABORAN, ADMIN & SUPER ADMIN) -->
+          <div x-show="activeMenu === 'sewa_lahan' && (hasRole('Laboran') || hasRole('Admin') || isSuperAdmin())"
+               class="bg-white p-5 rounded-2xl border border-emerald-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-emerald-950">Pengaturan Unit Lahan & Batas Luas Maksimal (m²)</h3>
+                <p class="text-[11px] text-slate-500">Ubah nama lahan maupun luas maksimal (m²) untuk Lahan Kering, Lahan Basah, dan Rumah Kaca.</p>
+              </div>
+              <button type="button" @click="openLandAreaModal(null)" class="px-3 py-1.5 rounded-xl bg-silaras-dark text-white text-xs font-bold hover:bg-emerald-900">
+                + Tambah Unit Lahan
+              </button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-700 font-bold">
+                  <tr>
+                    <th class="px-3 py-2">ID</th>
+                    <th class="px-3 py-2">Jenis Lahan</th>
+                    <th class="px-3 py-2">Nama Lahan</th>
+                    <th class="px-3 py-2">Lokasi / Keterangan</th>
+                    <th class="px-3 py-2">Luas Maksimal</th>
+                    <th class="px-3 py-2">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  <template x-for="la in getLandAreasList()" :key="la.land_id">
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2 font-mono font-semibold" x-text="la.land_id"></td>
+                      <td class="px-3 py-2 font-semibold text-emerald-800" x-text="la.land_type"></td>
+                      <td class="px-3 py-2 font-bold text-slate-900" x-text="la.land_name"></td>
+                      <td class="px-3 py-2 text-slate-600" x-text="la.location_desc || '-'"></td>
+                      <td class="px-3 py-2 font-bold text-emerald-900" x-text="Number(la.total_area_m2 || 0).toLocaleString('id-ID') + ' m²'"></td>
+                      <td class="px-3 py-2">
+                        <button type="button" @click="openLandAreaModal(la)" class="text-blue-600 hover:underline font-bold">Edit Nama / Luas</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- 1B. FORMULIR PENYEWAAN LAHAN PER METER PERSEGI (LAHAN KERING, LAHAN BASAH, RUMAH KACA) -->
           <div x-show="activeMenu === 'sewa_lahan'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 class="font-bold text-lg text-emerald-950">Formulir Penyewaan Lahan (Per Meter Persegi)</h3>
-                <p class="text-xs text-slate-500">Pilih unit lahan (<b>Lahan Kering 3.047 m²</b>, <b>Lahan Basah 3.488 m²</b>, atau <b>Rumah Kaca 300 m²</b>). Pengajuan dibatasi oleh sisa kuota luas tersedia pada periode sewa.</p>
+                <p class="text-xs text-slate-500">Pilih unit lahan (<b>Lahan Kering 3.047 m²</b>, <b>Lahan Basah 3.488 m²</b>, atau <b>Rumah Kaca 64 m²</b>). Pengajuan dibatasi oleh sisa kuota luas tersedia pada periode sewa.</p>
               </div>
               <template x-if="getSelectedLandInfo()">
                 <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
@@ -2608,9 +2650,9 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">Jenis & Lokasi Lahan *</label>
                 <select x-model="landRentalForm.land_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
                   <option value="">-- Pilih Lahan --</option>
-                  <option value="LND-KERING">Lahan Kering (Total 3.047 m²)</option>
-                  <option value="LND-BASAH">Lahan Basah (Total 3.488 m²)</option>
-                  <option value="LND-GH">Rumah Kaca / Greenhouse (Total 300 m²)</option>
+                  <template x-for="la in getLandAreasList().filter(x => x.status !== 'inactive')" :key="la.land_id">
+                    <option :value="la.land_id" x-text="la.land_type + ' — ' + la.land_name + ' (Maks. ' + Number(la.total_area_m2 || 0).toLocaleString('id-ID') + ' m²)'"></option>
+                  </template>
                 </select>
               </div>
               <div>
@@ -3657,6 +3699,53 @@
                           </div>
                         </template>
                         <span x-show="!isSuperAdmin()" class="text-slate-400 italic">Hanya Super Admin</span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MANAJEMEN UNIT LAHAN & BATAS LUAS MAKSIMAL (MENU ADMINISTRASI) -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-emerald-950">Manajemen Unit Lahan & Batas Luas Maksimal (m²)</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Pengelolaan nama unit lahan, jenis lahan, lokasi, dan batas luas maksimal penyewaan per meter persegi.</p>
+              </div>
+              <button type="button" @click="openLandAreaModal(null)" class="px-3.5 py-2 rounded-xl bg-silaras-dark text-white text-xs font-bold hover:bg-emerald-900 transition">
+                + Tambah Unit Lahan
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border border-slate-200 rounded-xl overflow-hidden">
+                <thead class="bg-slate-100 text-slate-700 font-bold">
+                  <tr>
+                    <th class="px-3 py-2.5">ID Lahan</th>
+                    <th class="px-3 py-2.5">Jenis Lahan</th>
+                    <th class="px-3 py-2.5">Nama Lahan</th>
+                    <th class="px-3 py-2.5">Lokasi / Keterangan</th>
+                    <th class="px-3 py-2.5">Luas Maksimal (m²)</th>
+                    <th class="px-3 py-2.5">Status</th>
+                    <th class="px-3 py-2.5">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  <template x-for="la in getLandAreasList()" :key="la.land_id">
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2.5 font-mono font-semibold text-slate-700" x-text="la.land_id"></td>
+                      <td class="px-3 py-2.5 font-semibold text-emerald-800" x-text="la.land_type"></td>
+                      <td class="px-3 py-2.5 font-bold text-slate-900" x-text="la.land_name"></td>
+                      <td class="px-3 py-2.5 text-slate-600" x-text="la.location_desc || '-'"></td>
+                      <td class="px-3 py-2.5 font-bold text-emerald-900" x-text="Number(la.total_area_m2 || 0).toLocaleString('id-ID') + ' m²'"></td>
+                      <td class="px-3 py-2.5">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                              :class="la.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'"
+                              x-text="la.status || 'active'"></span>
+                      </td>
+                      <td class="px-3 py-2.5 whitespace-nowrap">
+                        <button type="button" @click="openLandAreaModal(la)" class="text-blue-600 hover:underline font-bold">Edit</button>
                       </td>
                     </tr>
                   </template>
@@ -4826,6 +4915,59 @@
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button type="button" @click="labModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-silaras-dark text-white font-bold hover:bg-emerald-900">
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT UNIT LAHAN & LUAS MAKSIMAL (M2) -->
+  <div x-show="landAreaModal.open" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="font-bold text-base text-emerald-950" x-text="landAreaModal.is_edit ? 'Edit Unit Lahan & Luas Maksimal' : 'Tambah Unit Lahan Baru'"></h3>
+          <p x-show="landAreaModal.is_edit" class="text-[11px] font-mono text-slate-500 mt-0.5" x-text="'ID Lahan: ' + landAreaModal.data.land_id"></p>
+        </div>
+        <button type="button" @click="landAreaModal.open = false" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form @submit.prevent="submitLandAreaModal()" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Jenis Lahan *</label>
+          <select x-model="landAreaModal.data.land_type" required class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+            <option value="Lahan Kering">Lahan Kering</option>
+            <option value="Lahan Basah">Lahan Basah</option>
+            <option value="Rumah Kaca">Rumah Kaca</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Nama Unit Lahan *</label>
+          <input type="text" x-model="landAreaModal.data.land_name" required placeholder="Contoh: Rumah Kaca (Greenhouse) Faperta" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Lokasi / Keterangan</label>
+          <input type="text" x-model="landAreaModal.data.location_desc" placeholder="Contoh: Kompleks Greenhouse Kampus 2 Mugarsari" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Luas Maksimal (m²) *</label>
+            <input type="number" step="0.5" min="1" x-model.number="landAreaModal.data.total_area_m2" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold text-emerald-900">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Status Operasional</label>
+            <select x-model="landAreaModal.data.status" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+              <option value="active">Aktif</option>
+              <option value="inactive">Nonaktif</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" @click="landAreaModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">
             Batal
           </button>
           <button type="submit" class="px-5 py-2 rounded-xl bg-silaras-dark text-white font-bold hover:bg-emerald-900">
