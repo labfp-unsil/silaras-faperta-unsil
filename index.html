@@ -922,6 +922,9 @@
           <button type="button" x-show="canView('pengajuan_praktikum')" @click="navigate('pengajuan_praktikum')" :class="activeMenu === 'pengajuan_praktikum' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-flask-vial w-4"></i> Pengajuan Praktikum
           </button>
+          <button type="button" x-show="canView('sewa_lahan')" @click="navigate('sewa_lahan')" :class="activeMenu === 'sewa_lahan' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
+            <i class="fa-solid fa-seedling w-4"></i> Penyewaan Lahan
+          </button>
           <button type="button" x-show="canView('verifikasi')" @click="navigate('verifikasi')" :class="activeMenu === 'verifikasi' ? 'bg-lime-400 text-emerald-950 font-bold' : 'text-emerald-100 hover:bg-emerald-800/60'" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition">
             <i class="fa-solid fa-clipboard-check w-4"></i> Verifikasi & Persetujuan
           </button>
@@ -2419,7 +2422,7 @@
         </div>
 
         <!-- 4. PEMINJAMAN PERALATAN, PENGGUNAAN BAHAN/KIMIA, BOOKING RUANGAN & VERIFIKASI -->
-        <div x-show="['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','verifikasi'].includes(activeMenu)" class="space-y-5">
+        <div x-show="['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','sewa_lahan','verifikasi'].includes(activeMenu)" class="space-y-5">
           <div x-show="activeMenu === 'pinjam_alat'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
             <h3 class="font-bold text-lg text-emerald-950">Formulir Peminjaman Peralatan</h3>
             <div class="grid sm:grid-cols-3 gap-4">
@@ -2584,6 +2587,80 @@
 			  </button>
 			</div>
 		  </div>
+
+          <!-- 1B. FORMULIR PENYEWAAN LAHAN PER METER PERSEGI (LAHAN KERING, LAHAN BASAH, RUMAH KACA) -->
+          <div x-show="activeMenu === 'sewa_lahan'" class="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="font-bold text-lg text-emerald-950">Formulir Penyewaan Lahan (Per Meter Persegi)</h3>
+                <p class="text-xs text-slate-500">Pilih unit lahan (<b>Lahan Kering 3.047 m²</b>, <b>Lahan Basah 3.488 m²</b>, atau <b>Rumah Kaca 300 m²</b>). Pengajuan dibatasi oleh sisa kuota luas tersedia pada periode sewa.</p>
+              </div>
+              <template x-if="getSelectedLandInfo()">
+                <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                  Sisa Kuota Periode Ini: <b x-text="getLandQuotaStats().remaining.toLocaleString('id-ID') + ' m²'"></b>
+                  <span class="text-slate-500" x-text="' / ' + getLandQuotaStats().total.toLocaleString('id-ID') + ' m²'"></span>
+                </div>
+              </template>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Jenis & Lokasi Lahan *</label>
+                <select x-model="landRentalForm.land_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  <option value="">-- Pilih Lahan --</option>
+                  <option value="LND-KERING">Lahan Kering (Total 3.047 m²)</option>
+                  <option value="LND-BASAH">Lahan Basah (Total 3.488 m²)</option>
+                  <option value="LND-GH">Rumah Kaca / Greenhouse (Total 300 m²)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Luas Lahan Disewa (m²) *</label>
+                <input type="number" step="0.5" min="1" :max="getLandQuotaStats().remaining || 3488" x-model.number="landRentalForm.area_m2" placeholder="Contoh: 50" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Penyewa *</label>
+                <select x-model="landRentalForm.rental_scope" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  <option value="Internal">Internal (Mahasiswa / Dosen UNSIL)</option>
+                  <option value="Eksternal">Eksternal / Mitra</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai Sewa *</label>
+                <input type="date" x-model="landRentalForm.start_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai Sewa *</label>
+                <input type="date" x-model="landRentalForm.end_date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kegiatan *</label>
+                <select x-model="landRentalForm.activity_type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  <option value="Penelitian">Penelitian / Skripsi / Tesis</option>
+                  <option value="Praktikum">Praktikum Lapangan</option>
+                  <option value="Budidaya">Budidaya / Percobaan</option>
+                  <option value="Kegiatan Lainnya">Kegiatan Lainnya</option>
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Penelitian / Tujuan Penyewaan Lahan *</label>
+                <input type="text" x-model="landRentalForm.activity_title" placeholder="Tuliskan judul penelitian atau rencana penggunaan lahan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Dosen Pembimbing (Mengetahui)</label>
+                <input type="text" x-model="landRentalForm.supervisor_name" placeholder="Nama lengkap & gelar dosen pembimbing" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+              <div class="md:col-span-3">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Keterangan / Komoditas Tanaman</label>
+                <input type="text" x-model="landRentalForm.notes" placeholder="Opsional: jenis komoditas tanaman, kebutuhan irigasi, dll." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 pt-2">
+              <button type="button" @click="submitLandRental()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
+                <i class="fa-solid fa-paper-plane mr-1.5"></i>Ajukan Penyewaan Lahan
+              </button>
+            </div>
+          </div>
 
           <!-- 2. FORMULIR PENGAJUAN PRAKTIKUM TERPADU (1 DOKUMEN UTUH) -->
 		  <div x-show="activeMenu === 'pengajuan_praktikum'" class="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-5">
@@ -2890,7 +2967,7 @@
 		  </div>
 		  
 		  <!-- ANTREAN VERIFIKASI & PERSETUJUAN -->
-          <div x-show="['verifikasi', 'pinjam_alat', 'guna_bahan', 'booking_ruang'].includes(activeMenu)" class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
+          <div x-show="['verifikasi', 'pinjam_alat', 'guna_bahan', 'booking_ruang', 'sewa_lahan'].includes(activeMenu)" class="bg-white p-5 rounded-2xl border border-slate-200 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-emerald-950">Daftar Permohonan & Antrean Verifikasi / Persetujuan</h3>
@@ -2967,6 +3044,77 @@
                     </template>
                     <tr x-show="nonPracticumBookings().length === 0">
                       <td colspan="6" class="px-3 py-4 text-center text-slate-400">Tidak ada antrean penggunaan ruangan pada lokasi aktif ini.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- ANTREAN & RIWAYAT PENYEWAAN LAHAN -->
+            <div x-show="['verifikasi', 'sewa_lahan'].includes(activeMenu)">
+              <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Penyewaan Lahan (Per Meter Persegi)</h4>
+              <div class="overflow-x-auto border rounded-xl">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-100">
+                    <tr>
+                      <th class="px-3 py-2">ID</th>
+                      <th class="px-3 py-2">Penyewa & Unit Lahan</th>
+                      <th class="px-3 py-2">Luas Sewa</th>
+                      <th class="px-3 py-2">Periode</th>
+                      <th class="px-3 py-2">Status</th>
+                      <th class="px-3 py-2">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y">
+                    <template x-for="r in (dashData.land_rentals || [])" :key="r.rental_id">
+                      <tr>
+                        <td class="px-3 py-2 font-mono font-bold" x-text="r.rental_id"></td>
+                        <td class="px-3 py-2">
+                          <b x-text="r.land_type + ' — ' + r.renter_name"></b><br>
+                          <span class="text-slate-600" x-text="'[' + r.activity_type + '] ' + r.activity_title"></span>
+                          <span class="block text-[11px] text-slate-500" x-show="r.supervisor_name" x-text="'Pembimbing: ' + r.supervisor_name"></span>
+                        </td>
+                        <td class="px-3 py-2 font-bold text-emerald-800" x-text="Number(r.area_m2 || 0).toLocaleString('id-ID') + ' m²'"></td>
+                        <td class="px-3 py-2" x-text="normalizeYMD(r.start_date) + ' s.d. ' + normalizeYMD(r.end_date)"></td>
+                        <td class="px-3 py-2 font-bold" x-text="r.status"></td>
+                        <td class="px-3 py-2 space-x-1 space-y-1">
+                          <button type="button" x-show="r.status === 'pending_verification' && hasRole('Laboran')"
+                                  @click="processStep('land_rental', r.rental_id, 'verify_laboran')"
+                                  class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
+                            Paraf Laboran
+                          </button>
+                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(r.status) && canApproveKalab()"
+                                  @click="processStep('land_rental', r.rental_id, 'approve_kalab')"
+                                  class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
+                            <i class="fa-solid fa-check-double mr-1"></i>Setujui (Ka. Lab)
+                          </button>
+                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(r.status) && (hasRole('Laboran') || canApproveKalab())"
+                                  @click="processStep('land_rental', r.rental_id, 'reject')"
+                                  class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold">
+                            Tolak
+                          </button>
+                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(r.status) && r.user_id === session?.user_id"
+                                  @click="cancelTransaction('land_rental', r.rental_id)"
+                                  class="px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg font-bold">
+                            Batalkan
+                          </button>
+                          <button type="button" x-show="r.status === 'approved' || r.rental_doc_url"
+                                  @click.stop.prevent="generateLandRentalDoc(r)"
+                                  class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">
+                            <i class="fa-brands fa-google-drive mr-1" x-show="r.rental_doc_url"></i>
+                            <i class="fa-solid fa-file-pdf mr-1" x-show="!r.rental_doc_url"></i>
+                            <span x-text="r.rental_doc_url ? 'Bukti Sewa (Drive)' : 'Cetak Bukti PDF'"></span>
+                          </button>
+                          <button type="button" x-show="isSuperAdmin()"
+                                  @click="deleteTransaction('land_rental', r.rental_id)"
+                                  class="px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold">
+                            <i class="fa-solid fa-trash mr-1"></i>Hapus Data
+                          </button>
+                        </td>
+                      </tr>
+                    </template>
+                    <tr x-show="(dashData.land_rentals || []).length === 0">
+                      <td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada pengajuan penyewaan lahan.</td>
                     </tr>
                   </tbody>
                 </table>
