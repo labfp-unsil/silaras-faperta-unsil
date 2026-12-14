@@ -30,6 +30,19 @@ export function createWarehouseModule() {
       kasubag_nip: ''
     },
 
+    whLogReportModal: {
+      open: false,
+      log_type: 'IN',
+      period_type: 'MONTHLY',
+      month: String(new Date().getMonth() + 1).padStart(2, '0'),
+      year: String(new Date().getFullYear()),
+      category: 'ALL',
+      officer_name: '',
+      officer_nip: '',
+      kasubag_name: '',
+      kasubag_nip: ''
+    },
+
     whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', qty_unit: 'Botol', stock_qty: '', stock_unit: '', photo_base64: '', photo_url: '' },
 
     whInSuggestions: [],
@@ -91,6 +104,25 @@ export function createWarehouseModule() {
         officer_nip: this.session?.nim_nip && this.session.nim_nip !== '-' ? this.session.nim_nip : '',
         kasubag_name: this.whStockOpnameModal?.kasubag_name || '',
         kasubag_nip: this.whStockOpnameModal?.kasubag_nip || ''
+      };
+    },
+
+    openWhLogReportModal(logType = 'IN') {
+      const now = new Date();
+      const activeMonth = String(now.getMonth() + 1).padStart(2, '0');
+      const activeYear = String(now.getFullYear());
+
+      this.whLogReportModal = {
+        open: true,
+        log_type: logType === 'OUT' ? 'OUT' : 'IN',
+        period_type: 'MONTHLY',
+        month: this.whLogReportModal?.month || activeMonth,
+        year: this.whLogReportModal?.year || activeYear,
+        category: 'ALL',
+        officer_name: this.session?.full_name || '',
+        officer_nip: this.session?.nim_nip && this.session.nim_nip !== '-' ? this.session.nim_nip : '',
+        kasubag_name: this.whLogReportModal?.kasubag_name || this.whStockOpnameModal?.kasubag_name || '',
+        kasubag_nip: this.whLogReportModal?.kasubag_nip || this.whStockOpnameModal?.kasubag_nip || ''
       };
     },
 
@@ -246,73 +278,101 @@ export function createWarehouseModule() {
       });
     },
 
-    flattenedWarehouseInLogs() {
-          const q = (this.whLogSearch || '').toLowerCase().trim();
-          const trxs = (this.warehouseData.transactions || []).filter(t => t.trx_type === 'IN');
-          const rows = [];
-          trxs.forEach(t => {
-            const items = t.items || [];
-            if (items.length === 0) {
-              const fallbackRow = {
-                row_key: (t.trx_id || 'IN') + '-empty',
-                trx_id: t.trx_id,
-                trx_date: t.trx_date,
-                category: '-',
-                item_id: '-',
-                item_name: t.notes || 'Transaksi Barang Masuk (Detail item belum tercatat)',
-                maker_type_spec: '',
-                detail_info: '',
-                qty: '-',
-                unit: '',
-                created_by: t.created_by || '-',
-                notes: t.notes || '-'
-              };
-              if (!q || `${fallbackRow.trx_id} ${fallbackRow.item_name} ${fallbackRow.created_by} ${fallbackRow.notes}`.toLowerCase().includes(q)) {
-                rows.push(fallbackRow);
-              }
-              return;
-            }
-            items.forEach((it, idx) => {
-              const detailParts = [];
-              if (it.batch_lot && it.batch_lot !== '-') detailParts.push('Batch: ' + it.batch_lot);
-              if (it.expiry_date) detailParts.push('Exp: ' + it.expiry_date);
-              if (it.cas_number) detailParts.push('CAS: ' + it.cas_number);
-              if (it.grade) detailParts.push('Grade: ' + it.grade);
-              if (it.ghs_symbol) detailParts.push('GHS: ' + it.ghs_symbol);
-              if (it.acquisition_year) detailParts.push('Thn: ' + it.acquisition_year);
-              if (it.bmn_category) detailParts.push(it.bmn_category);
-              const row = {
-                row_key: (t.trx_id || 'IN') + '-' + (it.trx_item_id || idx),
-                trx_id: t.trx_id,
-                trx_date: t.trx_date,
-                category: it.category || '-',
-                item_id: it.item_id || '-',
-                item_name: it.item_name || '-',
-                maker_type_spec: it.maker_type_spec || '',
-                detail_info: detailParts.join(' | '),
-                qty: it.qty || 0,
-                unit: it.category === 'Bahan Kimia' ? (it.qty_unit || 'Botol') : (it.unit || ''),
-                created_by: t.created_by || '-',
-                notes: t.notes || '-'
-              };
-              if (!q || `${row.trx_id} ${row.item_id} ${row.item_name} ${row.category} ${row.maker_type_spec} ${row.detail_info} ${row.created_by} ${row.notes}`.toLowerCase().includes(q)) {
-                rows.push(row);
-              }
-            });
-          });
-          return rows;
-        },
+    flattenedWarehouseInLogs({ month = 'ALL', year = 'ALL', category = 'ALL', search } = {}) {
+      const q = String(search !== undefined ? search : (this.whLogSearch || '')).toLowerCase().trim();
+      const matchPeriod = (dateStr) => {
+        const d = String(dateStr || '').slice(0, 10);
+        if (!d) return month === 'ALL' && year === 'ALL';
+        if (year !== 'ALL' && d.slice(0, 4) !== year) return false;
+        if (month !== 'ALL' && d.slice(5, 7) !== month) return false;
+        return true;
+      };
 
-    filteredWarehouseOutLogs() {
-          const q = (this.whLogSearch || '').toLowerCase().trim();
-          const trxs = (this.warehouseData.transactions || []).filter(t => t.trx_type === 'OUT');
-          if (!q) return trxs;
-          return trxs.filter(t => {
-            const itemNames = (t.items || []).map(i => `${i.item_id} ${i.item_name}`).join(' ');
-            const hay = `${t.trx_id} ${t.trx_date} ${t.destination_lab_name} ${t.taker_name} ${t.course_name} ${t.created_by} ${itemNames}`.toLowerCase();
-            return hay.includes(q);
-          });
-        },
+      const trxs = (this.warehouseData.transactions || []).filter(
+        t => t.trx_type === 'IN' && matchPeriod(t.trx_date)
+      );
+      const rows = [];
+      trxs.forEach(t => {
+        const items = t.items || [];
+        if (items.length === 0) {
+          if (category && category !== 'ALL') return;
+          const fallbackRow = {
+            row_key: (t.trx_id || 'IN') + '-empty',
+            trx_id: t.trx_id,
+            trx_date: t.trx_date,
+            category: '-',
+            item_id: '-',
+            item_name: t.notes || 'Transaksi Barang Masuk (Detail item belum tercatat)',
+            maker_type_spec: '',
+            detail_info: '',
+            qty: '-',
+            unit: '',
+            created_by: t.created_by || '-',
+            notes: t.notes || '-'
+          };
+          if (!q || `${fallbackRow.trx_id} ${fallbackRow.item_name} ${fallbackRow.created_by} ${fallbackRow.notes}`.toLowerCase().includes(q)) {
+            rows.push(fallbackRow);
+          }
+          return;
+        }
+        items.forEach((it, idx) => {
+          if (category && category !== 'ALL' && it.category !== category) return;
+          const detailParts = [];
+          if (it.batch_lot && it.batch_lot !== '-') detailParts.push('Batch: ' + it.batch_lot);
+          if (it.expiry_date) detailParts.push('Exp: ' + it.expiry_date);
+          if (it.cas_number) detailParts.push('CAS: ' + it.cas_number);
+          if (it.grade) detailParts.push('Grade: ' + it.grade);
+          if (it.ghs_symbol) detailParts.push('GHS: ' + it.ghs_symbol);
+          if (it.acquisition_year) detailParts.push('Thn: ' + it.acquisition_year);
+          if (it.bmn_category) detailParts.push(it.bmn_category);
+          const row = {
+            row_key: (t.trx_id || 'IN') + '-' + (it.trx_item_id || idx),
+            trx_id: t.trx_id,
+            trx_date: t.trx_date,
+            category: it.category || '-',
+            item_id: it.item_id || '-',
+            item_name: it.item_name || '-',
+            maker_type_spec: it.maker_type_spec || '',
+            detail_info: detailParts.join(' | '),
+            qty: it.qty || 0,
+            unit: it.category === 'Bahan Kimia' ? (it.qty_unit || 'Botol') : (it.unit || ''),
+            created_by: t.created_by || '-',
+            notes: t.notes || '-'
+          };
+          if (!q || `${row.trx_id} ${row.item_id} ${row.item_name} ${row.category} ${row.maker_type_spec} ${row.detail_info} ${row.created_by} ${row.notes}`.toLowerCase().includes(q)) {
+            rows.push(row);
+          }
+        });
+      });
+      return rows;
+    },
+
+    filteredWarehouseOutLogs({ month = 'ALL', year = 'ALL', category = 'ALL', search } = {}) {
+      const q = String(search !== undefined ? search : (this.whLogSearch || '')).toLowerCase().trim();
+      const matchPeriod = (dateStr) => {
+        const d = String(dateStr || '').slice(0, 10);
+        if (!d) return month === 'ALL' && year === 'ALL';
+        if (year !== 'ALL' && d.slice(0, 4) !== year) return false;
+        if (month !== 'ALL' && d.slice(5, 7) !== month) return false;
+        return true;
+      };
+
+      const trxs = (this.warehouseData.transactions || [])
+        .filter(t => t.trx_type === 'OUT' && matchPeriod(t.trx_date))
+        .map(t => {
+          if (!category || category === 'ALL') return t;
+          const filteredItems = (t.items || []).filter(it => it.category === category);
+          return { ...t, items: filteredItems };
+        })
+        .filter(t => (!category || category === 'ALL') || (t.items && t.items.length > 0));
+
+      if (!q) return trxs;
+      return trxs.filter(t => {
+        const itemNames = (t.items || []).map(i => `${i.item_id} ${i.item_name}`).join(' ');
+        const hay = `${t.trx_id} ${t.trx_date} ${t.destination_lab_name} ${t.taker_name} ${t.course_name} ${t.created_by} ${itemNames}`.toLowerCase();
+        return hay.includes(q);
+      });
+    },
 
     resetWhInForm(keepCategory = false) {
           const cat = keepCategory ? (this.whInForm.category || 'Alat') : 'Alat';
