@@ -52,7 +52,7 @@ Alpine.data('silarasApp', () => ({
 
   bundleLoaded: false,
 
-  dashData: { stats: {}, bookings: [], loans: [], usages: [], notifications: [] },
+  dashData: { stats: {}, land_areas: [], land_rentals: [], bookings: [], loans: [], usages: [], notifications: [] },
 
   imagePreviewModal: { open: false, url: '', title: '' },
 
@@ -203,6 +203,8 @@ Alpine.data('silarasApp', () => ({
                 'equipment_loans',
                 'equipment_loan_items',
                 'room_bookings',
+                'land_areas',
+                'land_rentals',
                 'material_usages',
                 'material_usage_items',
                 'notifications'
@@ -250,7 +252,7 @@ Alpine.data('silarasApp', () => ({
           try {
             const menu = this.activeMenu;
             // Jika berada di menu antrean transaksi/dashboard, tarik apiGetDashboardData dulu agar tabel langsung ter-update seketika
-            if (['pinjam_alat', 'guna_bahan', 'booking_ruang', 'pengajuan_praktikum', 'verifikasi', 'dashboard'].includes(menu)) {
+            if (['pinjam_alat', 'guna_bahan', 'booking_ruang', 'pengajuan_praktikum', 'sewa_lahan', 'verifikasi', 'dashboard'].includes(menu)) {
               const dashRes = await this.runGasSilent('apiGetDashboardData', this.session.token);
               if (dashRes) this.dashData = this.normalizeDashboardPayload(dashRes);
             }
@@ -306,6 +308,7 @@ Alpine.data('silarasApp', () => ({
             guna_bahan: 'Penggunaan Bahan & Bahan Kimia',
             booking_ruang: 'Peminjaman Ruangan',
             pengajuan_praktikum: 'Pengajuan Praktikum Terpadu',
+            sewa_lahan: 'Penyewaan Lahan',
             verifikasi: 'Verifikasi & Persetujuan',
             laporan: 'Laporan & Ekspor',
             audit: 'Audit Trail Sistem',
@@ -351,6 +354,8 @@ Alpine.data('silarasApp', () => ({
           return {
             stats: src.stats || this.dashData.stats || {},
             laboratories: Array.isArray(src.laboratories) ? src.laboratories : (this.dashData.laboratories || []),
+            land_areas: Array.isArray(src.land_areas) ? src.land_areas : (this.dashData.land_areas || []),
+            land_rentals: Array.isArray(src.land_rentals) ? src.land_rentals : (this.dashData.land_rentals || []),
             bookings: Array.isArray(src.bookings) ? src.bookings : (Array.isArray(src.room_bookings) ? src.room_bookings : []),
             loans: Array.isArray(src.loans) ? src.loans : (Array.isArray(src.equipment_loans) ? src.equipment_loans : []),
             usages: Array.isArray(src.usages) ? src.usages : (Array.isArray(src.material_usages) ? src.material_usages : []),
@@ -413,7 +418,7 @@ Alpine.data('silarasApp', () => ({
           } else if (menu === 'gudang') {
             await this.loadWarehouse();
             this.showToast('Data gudang disegarkan');
-          } else if (['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','verifikasi'].includes(menu)) {
+          } else if (['pinjam_alat','guna_bahan','booking_ruang','pengajuan_praktikum','sewa_lahan','verifikasi'].includes(menu)) {
             await this.loadDashboard(true);
             this.showToast('Antrean permohonan disegarkan');
           } else if (menu === 'master_data') {
@@ -470,6 +475,8 @@ Alpine.data('silarasApp', () => ({
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pinjam_alat');
           } else if (t === 'practicum' || text.includes('PRAKTIKUM')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'pengajuan_praktikum');
+          } else if (t === 'sewa_lahan' || text.includes('LND-') || text.includes('LAHAN')) {
+            this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'sewa_lahan');
           } else if (t === 'booking' || text.includes('BK-') || text.includes('BKG-') || text.includes('PRK-') || text.includes('RUANGAN')) {
             this.navigate(isNewRequest && this.canView('verifikasi') ? 'verifikasi' : 'booking_ruang');
           } else if (t === 'usage' || text.includes('US-') || text.includes('BAHAN')) {
