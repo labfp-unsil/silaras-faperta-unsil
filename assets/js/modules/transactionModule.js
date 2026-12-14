@@ -44,7 +44,7 @@ export function createTransactionModule() {
       equipment_items: []
     },
 
-    // 1B. FORM PENYEWAAN LAHAN PER METER PERSEGI (Lahan Kering 3.047 m², Lahan Basah 3.488 m², Rumah Kaca 300 m²)
+    // 1B. FORM PENYEWAAN LAHAN PER METER PERSEGI (Lahan Kering 3.047 m², Lahan Basah 3.488 m², Rumah Kaca 64 m²)
     landRentalForm: {
       land_id: '',
       renter_name: '',
@@ -59,14 +59,75 @@ export function createTransactionModule() {
       notes: ''
     },
 
-    getSelectedLandInfo() {
+    landAreaModal: {
+      open: false,
+      is_edit: false,
+      data: {
+        land_id: '',
+        land_type: 'Lahan Kering',
+        land_name: '',
+        location_desc: '',
+        total_area_m2: 100,
+        status: 'active'
+      }
+    },
+
+    getLandAreasList() {
       const defaults = [
-        { land_id: 'LND-KERING', land_type: 'Lahan Kering', land_name: 'Lahan Kering Percobaan Faperta', total_area_m2: 3047 },
-        { land_id: 'LND-BASAH', land_type: 'Lahan Basah', land_name: 'Lahan Basah / Sawah Percobaan Faperta', total_area_m2: 3488 },
-        { land_id: 'LND-GH', land_type: 'Rumah Kaca', land_name: 'Rumah Kaca (Greenhouse) Faperta', total_area_m2: 300 },
+        { land_id: 'LND-KERING', land_type: 'Lahan Kering', land_name: 'Lahan Kering Percobaan Faperta', location_desc: 'Kebun Percobaan Kampus 2 Mugarsari', total_area_m2: 3047, status: 'active' },
+        { land_id: 'LND-BASAH', land_type: 'Lahan Basah', land_name: 'Lahan Basah / Sawah Percobaan Faperta', location_desc: 'Area Persawahan Kampus 2 Mugarsari', total_area_m2: 3488, status: 'active' },
+        { land_id: 'LND-GH', land_type: 'Rumah Kaca', land_name: 'Rumah Kaca (Greenhouse) Faperta', location_desc: 'Kompleks Greenhouse Kampus 2 Mugarsari', total_area_m2: 64, status: 'active' },
       ];
-      const list = (this.dashData?.land_areas || []).length > 0 ? this.dashData.land_areas : defaults;
+      return (this.dashData?.land_areas || []).length > 0 ? this.dashData.land_areas : defaults;
+    },
+
+    getSelectedLandInfo() {
+      const list = this.getLandAreasList();
       return list.find((l) => l.land_id === this.landRentalForm.land_id) || null;
+    },
+
+    openLandAreaModal(land) {
+      if (land) {
+        this.landAreaModal = {
+          open: true,
+          is_edit: true,
+          data: {
+            land_id: land.land_id,
+            land_type: land.land_type || 'Lahan Kering',
+            land_name: land.land_name || '',
+            location_desc: land.location_desc || '',
+            total_area_m2: Number(land.total_area_m2 || 0),
+            status: land.status || 'active'
+          }
+        };
+      } else {
+        this.landAreaModal = {
+          open: true,
+          is_edit: false,
+          data: {
+            land_id: '',
+            land_type: 'Lahan Kering',
+            land_name: '',
+            location_desc: '',
+            total_area_m2: 100,
+            status: 'active'
+          }
+        };
+      }
+    },
+
+    async submitLandAreaModal() {
+      try {
+        const res = await this.runGas('apiSaveLandArea', this.session.token, this.landAreaModal.data);
+        this.landAreaModal.open = false;
+        this.showToast(res.message || 'Data unit lahan berhasil disimpan.');
+        if (Array.isArray(res.land_areas)) {
+          this.dashData.land_areas = res.land_areas;
+        }
+        await this.loadWorkspaceBundle(true);
+      } catch (e) {
+        this.showToast(e.message, 'error');
+      }
     },
 
     getLandQuotaStats() {
