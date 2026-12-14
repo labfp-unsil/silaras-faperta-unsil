@@ -26,6 +26,7 @@ export function createConfigMixin() {
       { key: 'guna_bahan', label: 'Penggunaan Bahan & Kimia' },
       { key: 'booking_ruang', label: 'Peminjaman Ruangan' },
       { key: 'pengajuan_praktikum', label: 'Pengajuan Praktikum' },
+      { key: 'sewa_lahan', label: 'Penyewaan Lahan' },
       { key: 'verifikasi', label: 'Verifikasi & Persetujuan' },
       { key: 'laporan', label: 'Laporan & Ekspor' },
       { key: 'audit', label: 'Audit Trail Sistem' },
