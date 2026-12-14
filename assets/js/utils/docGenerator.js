@@ -1876,7 +1876,7 @@ export function createDocGeneratorMixin() {
         doc.text('Periode Laporan', marginX, y);
         doc.text(`: ${periodLabel}`, marginX + 36, y);
 
-        // 3. Tabel Stok Opname 8 Kolom (No, Kategori, Nama Barang, Spek, Total Stok, Sisa Stok, Cek Fisik, Selisih)
+        // 3. Tabel Stok Opname 8 Kolom (No, Kategori, Nama Barang, Maker/Type/Spek, Total Stok, Sisa Stok, Cek Fisik, Selisih)
         const tableBody = rows.map((r, idx) => [
           idx + 1,
           r.category || '-',
@@ -1891,7 +1891,7 @@ export function createDocGeneratorMixin() {
         doc.autoTable({
           startY: y + 3.5,
           margin: { left: marginX, right: marginX },
-          head: [['No', 'Kategori', 'Nama Barang', 'Spek', 'Total Stok', 'Sisa Stok', 'Cek Fisik', 'Selisih']],
+          head: [['No', 'Kategori', 'Nama Barang', 'Maker/Type/Spek', 'Total Stok', 'Sisa Stok', 'Cek Fisik', 'Selisih']],
           body: tableBody,
           theme: 'grid',
           styles: {
