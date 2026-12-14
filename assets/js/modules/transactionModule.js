@@ -59,6 +59,23 @@ export function createTransactionModule() {
       notes: ''
     },
 
+    onLandStartDateChange() {
+      const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
+      if (sDate && (!eDate || eDate < sDate)) {
+        this.landRentalForm.end_date = sDate;
+      }
+    },
+
+    onLandEndDateChange() {
+      const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
+      if (sDate && eDate && eDate < sDate) {
+        this.landRentalForm.end_date = sDate;
+        this.showToast('Tanggal selesai sewa disesuaikan agar tidak sebelum tanggal mulai sewa.', 'error');
+      }
+    },
+
     landAreaModal: {
       open: false,
       is_edit: false,
@@ -984,6 +1001,17 @@ export function createTransactionModule() {
         this.showToast('Silakan pilih jenis lahan terlebih dahulu (Lahan Kering / Lahan Basah / Rumah Kaca).', 'error');
         return;
       }
+      const sDate = String(this.landRentalForm.start_date || '').slice(0, 10);
+      const eDate = String(this.landRentalForm.end_date || '').slice(0, 10);
+      if (!sDate || !eDate) {
+        this.showToast('Tanggal mulai dan tanggal selesai sewa wajib diisi.', 'error');
+        return;
+      }
+      if (eDate < sDate) {
+        this.landRentalForm.end_date = sDate;
+        this.showToast('Tanggal selesai sewa tidak boleh lebih awal dari tanggal mulai sewa.', 'error');
+        return;
+      }
       if (!this.landRentalForm.activity_title || !String(this.landRentalForm.activity_title).trim()) {
         this.showToast('Judul / Tujuan kegiatan penyewaan lahan wajib diisi.', 'error');
         return;
@@ -1002,6 +1030,9 @@ export function createTransactionModule() {
       try {
         const res = await this.runGas('apiCreateLandRental', this.session.token, {
           ...this.landRentalForm,
+          land_id: String(landInfo.land_id || this.landRentalForm.land_id).trim(),
+          land_type: landInfo.land_type || '',
+          land_name: landInfo.land_name || '',
           renter_name: this.landRentalForm.renter_name || this.session?.full_name || '-',
           renter_nim_nip: this.session?.nim_nip || '-',
           unit_prodi: this.landRentalForm.unit_prodi || this.session?.unit_prodi || '-',
