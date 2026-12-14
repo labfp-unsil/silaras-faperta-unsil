@@ -1886,6 +1886,115 @@
             </div>
           </div>
 
+          <!-- MODAL EXPORT LAPORAN LOG BARANG MASUK / KELUAR GUDANG (PDF) -->
+          <div x-show="whLogReportModal.open" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+              <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2 py-0.5 rounded"
+                        x-text="whLogReportModal.log_type === 'OUT' ? 'Dokumen Log Barang Keluar Gudang' : 'Dokumen Log Barang Masuk Gudang'"></span>
+                  <h3 class="text-lg font-bold text-slate-900 mt-1"
+                      x-text="whLogReportModal.log_type === 'OUT' ? 'Export Laporan Log Barang Keluar (PDF)' : 'Export Laporan Log Barang Masuk (PDF)'"></h3>
+                </div>
+                <button type="button" @click="whLogReportModal.open = false" class="text-slate-400 hover:text-slate-700">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Opsi Periode Laporan *</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button"
+                            @click="whLogReportModal.period_type = 'MONTHLY'"
+                            :class="whLogReportModal.period_type === 'MONTHLY' ? 'bg-silaras-dark text-white border-emerald-950' : 'bg-white text-slate-700 border-slate-300'"
+                            class="px-3 py-2 rounded-xl border font-bold text-center transition">
+                      Per Bulan
+                    </button>
+                    <button type="button"
+                            @click="whLogReportModal.period_type = 'YEARLY'"
+                            :class="whLogReportModal.period_type === 'YEARLY' ? 'bg-silaras-dark text-white border-emerald-950' : 'bg-white text-slate-700 border-slate-300'"
+                            class="px-3 py-2 rounded-xl border font-bold text-center transition">
+                      Per Tahun
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div x-show="whLogReportModal.period_type === 'MONTHLY'">
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Bulan *</label>
+                    <select x-model="whLogReportModal.month" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                      <option value="01">Januari</option>
+                      <option value="02">Februari</option>
+                      <option value="03">Maret</option>
+                      <option value="04">April</option>
+                      <option value="05">Mei</option>
+                      <option value="06">Juni</option>
+                      <option value="07">Juli</option>
+                      <option value="08">Agustus</option>
+                      <option value="09">September</option>
+                      <option value="10">Oktober</option>
+                      <option value="11">November</option>
+                      <option value="12">Desember</option>
+                    </select>
+                  </div>
+                  <div :class="whLogReportModal.period_type === 'YEARLY' ? 'sm:col-span-2' : ''">
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Tahun *</label>
+                    <select x-model="whLogReportModal.year" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                      <template x-for="yr in getWarehouseAvailableYears()" :key="'log-yr-' + yr">
+                        <option :value="yr" x-text="yr"></option>
+                      </template>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Filter Kategori Barang</label>
+                  <select x-model="whLogReportModal.category" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                    <option value="ALL">Semua Kategori (Alat, Bahan, Bahan Kimia)</option>
+                    <option value="Alat">Alat</option>
+                    <option value="Bahan">Bahan</option>
+                    <option value="Bahan Kimia">Bahan Kimia</option>
+                  </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <p class="font-bold text-emerald-950">Pengesahan Dokumen Laporan</p>
+                  <div class="grid sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Petugas Gudang</label>
+                      <input type="text" x-model="whLogReportModal.officer_name" placeholder="Nama Petugas Gudang" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIP Petugas Gudang</label>
+                      <input type="text" x-model="whLogReportModal.officer_nip" placeholder="NIP Petugas Gudang" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Kasubag Umum Faperta</label>
+                      <input type="text" x-model="whLogReportModal.kasubag_name" placeholder="Nama Kepala Sub Bagian Umum" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIP Kasubag Umum Faperta</label>
+                      <input type="text" x-model="whLogReportModal.kasubag_nip" placeholder="NIP Kasubag Umum" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" @click="whLogReportModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">
+                  Batal
+                </button>
+                <button type="button"
+                        @click="whLogReportModal.log_type === 'OUT' ? exportWarehouseOutLogPdf() : exportWarehouseInLogPdf()"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-download"></i>
+                  <span x-text="whLogReportModal.log_type === 'OUT' ? 'Unduh PDF Log Keluar' : 'Unduh PDF Log Masuk'"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div x-show="warehouseTab === 'in'" class="bg-white rounded-2xl border border-slate-200 p-6 w-full">
             <h3 class="font-bold text-lg text-emerald-950 mb-4">Input Barang Masuk ke Gudang</h3>
             <form @submit.prevent="submitWarehouseIn()" class="space-y-4">
@@ -2127,7 +2236,7 @@
                 <button type="button" @click="loadWarehouse()" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
                   <i class="fa-solid fa-rotate mr-1"></i> Segarkan
                 </button>
-				<button type="button" @click="exportWarehouseInLogPdf()"
+				<button type="button" @click="openWhLogReportModal('IN')"
 				  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition">
 				  <i class="fa-solid fa-file-pdf"></i> Export PDF Log Masuk
 				</button>
@@ -2244,7 +2353,7 @@
                 <button type="button" @click="loadWarehouse()" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 text-xs font-bold hover:bg-emerald-100">
                   <i class="fa-solid fa-rotate mr-1"></i> Segarkan
                 </button>
-				<button type="button" @click="exportWarehouseOutLogPdf()"
+				<button type="button" @click="openWhLogReportModal('OUT')"
 				  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition">
 				  <i class="fa-solid fa-file-pdf"></i> Export PDF Log Keluar
 				</button>
