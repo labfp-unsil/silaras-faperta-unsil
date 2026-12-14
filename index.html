@@ -2635,7 +2635,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 class="font-bold text-lg text-emerald-950">Formulir Penyewaan Lahan (Per Meter Persegi)</h3>
-                <p class="text-xs text-slate-500">Pilih unit lahan (<b>Lahan Kering 3.047 m²</b>, <b>Lahan Basah 3.488 m²</b>, atau <b>Rumah Kaca 64 m²</b>). Pengajuan dibatasi oleh sisa kuota luas tersedia pada periode sewa.</p>
+                <p class="text-xs text-slate-500">Pilih unit lahan (<b>Lahan Kering 3.047 m²</b>, <b>Lahan Basah 3.488 m²</b>, atau <b>Rumah Kaca 64 m²</b>). Pengajuan wajib dilakukan minimal <b>H-2 hari kerja</b> (Senin–Jumat) dan dibatasi sisa kuota luas tersedia.</p>
               </div>
               <template x-if="getSelectedLandInfo()">
                 <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
@@ -2669,9 +2669,10 @@
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai Sewa *</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai Sewa (Min. H-2 Hari Kerja) *</label>
                 <input type="date"
                        x-model="landRentalForm.start_date"
+                       :min="getMinLandStartDate()"
                        @change="onLandStartDateChange()"
                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
               </div>
@@ -2679,7 +2680,7 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Selesai Sewa *</label>
                 <input type="date"
                        x-model="landRentalForm.end_date"
-                       :min="landRentalForm.start_date"
+                       :min="landRentalForm.start_date || getMinLandStartDate()"
                        @change="onLandEndDateChange()"
                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
               </div>
