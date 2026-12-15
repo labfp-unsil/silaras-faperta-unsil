@@ -3057,6 +3057,11 @@
                                   class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
                             Verifikasi Laboran
                           </button>
+                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(b.status) && !b.supervisor_signed_by && canSignSupervisor(b)"
+                                  @click="processStep('booking', b.booking_id, 'sign_supervisor')"
+                                  class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                            <i class="fa-solid fa-signature mr-1"></i>TTD Mengetahui (Dosen/PJ)
+                          </button>
                           <button type="button" x-show="['pending_verification','verified_laboran'].includes(b.status) && canApproveKalab()"
                                   @click="processStep('booking', b.booking_id, 'approve_kalab')"
                                   class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold">
@@ -3131,6 +3136,7 @@
                         <td class="px-3 py-2">
                           <span class="font-bold block" x-text="r.status"></span>
                           <span x-show="r.verified_by" class="block text-[11px] text-emerald-700" x-text="'Paraf: ' + r.verified_by"></span>
+                          <span x-show="r.supervisor_signed_by" class="block text-[11px] text-indigo-700" x-text="'Mengetahui: ' + r.supervisor_signed_by"></span>
                           <span x-show="r.approved_by" class="block text-[11px] text-blue-700" x-text="'Disetujui: ' + r.approved_by"></span>
                         </td>
                         <td class="px-3 py-2 space-x-1 space-y-1">
@@ -3138,6 +3144,11 @@
                                   @click="processStep('land_rental', r.rental_id, 'verify_laboran')"
                                   class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
                             Paraf Laboran
+                          </button>
+                          <button type="button" x-show="['pending_verification','verified_laboran'].includes(r.status) && !r.supervisor_signed_by && canSignSupervisor(r)"
+                                  @click="processStep('land_rental', r.rental_id, 'sign_supervisor')"
+                                  class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                            <i class="fa-solid fa-signature mr-1"></i>TTD Mengetahui (Dosen/PJ)
                           </button>
                           <button type="button" x-show="r.status === 'verified_laboran' && canApproveKalab()"
                                   @click="processStep('land_rental', r.rental_id, 'approve_kalab')"
@@ -3221,12 +3232,18 @@
                           <template x-if="isPracticumLoanRecord(l)">
                             <div class="inline-flex flex-wrap gap-1">
                               <!-- 1. Saat status 'booked'/'booking' (sebelum Serah Terima Hari-H): Edit Alat, Serah Terima Hari-H, Tolak, Batalkan -->
-                              <!-- Baris 2903-2905 -->
 							  <button type="button"
 								   	  x-show="['booked','booking'].includes(l.status) && (canVerifyLaboran() || canApproveKalab())"
 									  @click="openEditLoanItemsModal(l)"
                                       class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
+                              </button>
+
+                              <button type="button"
+                                      x-show="['booked','booking','pending_verification','verified_laboran'].includes(l.status) && !l.supervisor_signed_by && canSignSupervisor(l)"
+                                      @click="processStep('loan', l.loan_id, 'sign_supervisor')"
+                                      class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-signature mr-1"></i>TTD Mengetahui (Dosen/PJ)
                               </button>
 
                               <button type="button"
@@ -3317,6 +3334,13 @@
                                       @click="processStep('loan', l.loan_id, 'verify_laboran')"
                                       class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
                                 Verifikasi Laboran
+                              </button>
+
+                              <!-- [BARU] Tombol TTD Mengetahui (Dosen/PJ) -->
+                              <button type="button" x-show="['pending_verification','verified_laboran'].includes(l.status) && !l.supervisor_signed_by && canSignSupervisor(l)"
+                                      @click="processStep('loan', l.loan_id, 'sign_supervisor')"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-signature mr-1"></i>TTD Mengetahui (Dosen/PJ)
                               </button>
 
                               <!-- Aksi Kepala Laboratorium: Setujui -->
