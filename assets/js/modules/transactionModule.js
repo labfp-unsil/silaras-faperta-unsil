@@ -1355,8 +1355,6 @@ export function createTransactionModule() {
                 console.warn('Arsip otomatis Formulir Penggunaan Lahan ke Google Drive gagal:', docErr);
                 this.showToast('Penyewaan lahan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
               }
-			}
-			
             } else if (type === 'loan' && step === 'approve_kalab') {
               try {
                 const loanObj = (this.dashData?.loans || []).find((x) => x.loan_id === id);
