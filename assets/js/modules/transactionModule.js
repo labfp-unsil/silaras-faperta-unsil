@@ -455,6 +455,14 @@ export function createTransactionModule() {
           return this.hasRole('Kepala Laboratorium') || this.isSuperAdmin();
         },
 
+    canSignSupervisor(item) {
+          if (this.isSuperAdmin()) return true;
+          const currentName = String(this.session?.full_name || '').trim().toLowerCase();
+          const supervisorName = String(item?.supervisor_name || item?.pic_name || '').trim().toLowerCase();
+          const isMatchedSupervisor = Boolean(currentName && supervisorName && supervisorName.includes(currentName));
+          return this.hasRole('Dosen') || this.hasRole('Kepala Laboratorium') || isMatchedSupervisor;
+        },
+
     async openCatalogPickerModal(category, labId, target) {
           if (!labId) {
             this.showToast('Silakan pilih lokasi laboratorium/gudang terlebih dahulu', 'error');
@@ -1284,6 +1292,12 @@ export function createTransactionModule() {
             const input = await this.askPrompt('Masukkan alasan penolakan permohonan ini:', '', 'Alasan Penolakan', 'Tulis alasan penolakan...');
             if (input === null) return;
             reason = input;
+          } else if (step === 'sign_supervisor') {
+            const ok = await this.askConfirm(
+              'Bubuhkan Tanda Tangan Mengetahui (Dosen / Penanggung Jawab) pada permohonan ini?',
+              'Konfirmasi TTD Mengetahui'
+            );
+            if (!ok) return;
           } else if (step === 'approve_kalab') {
             const confirmMsg = this.isSuperAdmin()
               ? 'Setujui langsung permohonan ini atas nama Kepala Laboratorium / Super Admin?'
