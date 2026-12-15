@@ -47,6 +47,11 @@ export function createAdminModule() {
               pinjam_alat: viewOnly, guna_bahan: viewOnly, booking_ruang: viewOnly, pengajuan_praktikum: viewEdit, sewa_lahan: viewOnly,
               verifikasi: viewEdit, laporan: viewOnly, audit: viewOnly
             }),
+            'Dosen / PJ': build({
+              inv_alat: viewOnly, inv_bahan: viewOnly, inv_kimia: viewOnly,
+              pinjam_alat: viewEdit, guna_bahan: viewEdit, booking_ruang: viewEdit, pengajuan_praktikum: viewEdit, sewa_lahan: viewEdit,
+              verifikasi: viewEdit
+            }),
             'User': build({
               inv_alat: viewOnly, inv_bahan: viewOnly, inv_kimia: viewOnly,
               pinjam_alat: viewEdit, guna_bahan: viewEdit, booking_ruang: viewEdit, pengajuan_praktikum: viewEdit, sewa_lahan: viewEdit
@@ -59,6 +64,7 @@ export function createAdminModule() {
           if (serverMatrix && typeof serverMatrix === 'object') {
             this.availableRoles.forEach(role => {
               if (serverMatrix[role]) {
+                if (!defaults[role]) defaults[role] = {};
                 this.permissionModules.forEach(m => {
                   if (serverMatrix[role][m.key]) {
                     defaults[role][m.key] = {
