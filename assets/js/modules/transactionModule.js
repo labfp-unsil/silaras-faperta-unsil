@@ -1091,29 +1091,7 @@ export function createTransactionModule() {
           renter_nim_nip: this.session?.nim_nip || '-',
           unit_prodi: this.landRentalForm.unit_prodi || this.session?.unit_prodi || '-',
         });
-        const createdRentalId = res?.rental_id;
-        if (createdRentalId && typeof this.generateLandRentalDoc === 'function') {
-          try {
-            const generated = await this.generateLandRentalDoc({
-              ...this.landRentalForm,
-              rental_id: createdRentalId,
-              land_type: landInfo.land_type,
-              land_name: landInfo.land_name,
-              total_area_m2: landInfo.total_area_m2,
-              renter_name: this.landRentalForm.renter_name || this.session?.full_name || '-',
-              renter_nim_nip: this.session?.nim_nip || '-',
-              unit_prodi: this.landRentalForm.unit_prodi || this.session?.unit_prodi || '-',
-              status: 'pending_verification',
-              created_at: new Date().toISOString(),
-              _skipDownload: true
-            });
-            if (generated?.base64DataUrl) {
-              await this.runGas('apiAttachLandRentalDocument', this.session.token, createdRentalId, generated.base64DataUrl, generated.fileName);
-            }
-          } catch (upErr) {
-            console.warn('Auto-upload PDF Bukti Penyewaan Lahan:', upErr);
-          }
-        }
+        // Dokumen Bukti Penyewaan Lahan hanya dibuat & ditandatangani setelah disetujui Kepala Laboratorium (approve_kalab)
         this.showToast(res.message || 'Permohonan penyewaan lahan berhasil dikirim.');
         const nextMinStart = this.getMinLandStartDate();
         this.landRentalForm = {
