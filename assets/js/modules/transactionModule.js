@@ -1336,15 +1336,27 @@ export function createTransactionModule() {
                   if (docPayload?.base64DataUrl) {
                     const signedUrl = await this.signGeneratedPdfDataUrl(
                       docPayload.base64DataUrl,
-                      `Bukti Penyewaan Lahan #${id}`
+                      `Formulir Penggunaan Lahan / Rumah Kaca #${id}`
                     );
-                    await this.runGas('apiAttachLandRentalDocument', this.session.token, id, signedUrl, docPayload.fileName);
+                    const attachRes = await this.runGas(
+                      'apiAttachLandRentalDocument',
+                      this.session.token,
+                      id,
+                      signedUrl,
+                      docPayload.fileName
+                    );
+                    if (attachRes?.rental_doc_url) {
+                      rentalObj.rental_doc_url = attachRes.rental_doc_url;
+                      this.showToast('Formulir Penggunaan Lahan berhasil disetujui & otomatis diarsipkan ke Google Drive.');
+                    }
                   }
                 }
               } catch (docErr) {
-                console.warn('Arsip otomatis Bukti Penyewaan Lahan ke Google Drive gagal:', docErr);
+                console.warn('Arsip otomatis Formulir Penggunaan Lahan ke Google Drive gagal:', docErr);
                 this.showToast('Penyewaan lahan disetujui, namun arsip otomatis ke Google Drive gagal: ' + docErr.message, 'error');
               }
+			}
+			
             } else if (type === 'loan' && step === 'approve_kalab') {
               try {
                 const loanObj = (this.dashData?.loans || []).find((x) => x.loan_id === id);
