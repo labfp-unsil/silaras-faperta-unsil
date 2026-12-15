@@ -1134,6 +1134,7 @@ export function createDocGeneratorMixin() {
       const jsPDF = window.jspdf?.jsPDF;
       if (!jsPDF) throw new Error('Pustaka jsPDF belum dimuat.');
 
+      const logoSrc = await this.getUnsilLogoDataUrl();
       const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
       const formatDateIndo = (ymd) => {
         const raw = String(ymd || '').slice(0, 10);
@@ -1142,96 +1143,219 @@ export function createDocGeneratorMixin() {
         return `${Number(d)} ${months[Number(m) - 1] || m} ${y}`;
       };
 
+      const knownUsers = [
+        ...(this.adminData?.users || []),
+        ...(this.session?.user_id ? [this.session] : []),
+      ];
+      const findUser = (uid, name) => {
+        const cleanName = String(name || '').trim().toLowerCase();
+        return knownUsers.find(
+          (u) => (uid && u.user_id === uid) || (cleanName && String(u.full_name || '').trim().toLowerCase() === cleanName)
+        ) || {};
+      };
+
+      const prof = rental.renter_profile || {};
+      const fallbackUser = findUser(rental.user_id, rental.renter_name);
+      const namaPemohon = String(prof.full_name || fallbackUser.full_name || rental.renter_name || '-').trim();
+      const unitProdi = String(prof.unit_prodi || fallbackUser.unit_prodi || rental.unit_prodi || '-').trim();
+      const emailPemohon = String(prof.email || fallbackUser.email || '-').trim();
+      const phonePemohon = String(prof.phone || fallbackUser.phone || '-').trim();
+      const dosenPembimbing = String(rental.supervisor_name || '-').trim() || '-';
+      const jenisKegiatan = String(rental.activity_type || 'Penelitian').trim();
+      const judulKegiatan = String(rental.activity_title || '-').trim();
+
+      const statusKey = String(rental.status || 'pending_verification').trim().toLowerCase();
+      const statusLabelMap = {
+        approved: 'DISETUJUI KEPALA LABORATORIUM (approved)',
+        verified_laboran: 'DIVERIFIKASI LABORAN (verified_laboran)',
+        pending_verification: 'MENUNGGU VERIFIKASI (pending_verification)',
+        rejected: 'DITOLAK (rejected)',
+      };
+      const statusDisplay = statusLabelMap[statusKey] || `${statusKey.toUpperCase()} (${statusKey})`;
+
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const logoSrc = await this.getUnsilLogoDataUrl();
-      if (logoSrc) doc.addImage(logoSrc, 'PNG', 16, 12, 20, 20);
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const marginX = 18;
+      const contentWidth = pageWidth - marginX * 2;
+      let y = 14;
 
-      // Kop Surat Fakultas Pertanian Universitas Siliwangi
+      // 1. KOP SURAT RESMI UNSIL (Logo 3 x 3 cm + Garis Ganda)
+      if (logoSrc && logoSrc.startsWith('data:image')) {
+        doc.addImage(logoSrc, 'PNG', marginX, y, 30, 30);
+      }
+
+      const textCenterX = marginX + 32 + (contentWidth - 32) / 2;
+      doc.setTextColor(0, 0, 0);
       doc.setFont('times', 'bold');
-      doc.setFontSize(12);
-      doc.text('KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI', 112, 16, { align: 'center' });
-      doc.text('UNIVERSITAS SILIWANGI', 112, 21.5, { align: 'center' });
-      doc.setFontSize(13);
-      doc.text('FAKULTAS PERTANIAN', 112, 27.5, { align: 'center' });
-      doc.setFont('times', 'normal');
-      doc.setFontSize(9);
-      doc.text('Jalan Siliwangi Nomor 24 Kotak Pos 164 Tasikmalaya 46115 | Laman: fp.unsil.ac.id', 112, 32.5, { align: 'center' });
-      doc.setLineWidth(0.8);
-      doc.line(15, 35.5, 195, 35.5);
+      doc.setFontSize(11.5);
+      doc.text('KEMENTERIAN PENDIDIKAN TINGGI,', textCenterX, y + 4.5, { align: 'center' });
+      doc.text('SAINS, DAN TEKNOLOGI', textCenterX, y + 9.2, { align: 'center' });
+      doc.setFontSize(13.5);
+      doc.text('UNIVERSITAS SILIWANGI', textCenterX, y + 14.5, { align: 'center' });
+      doc.setFontSize(12.5);
+      doc.text('FAKULTAS PERTANIAN', textCenterX, y + 19.5, { align: 'center' });
 
-      // Judul Dokumen
+      doc.setFont('times', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('Kampus 2, Jalan Tamansari, Kelurahan Mugarsari, Kecamatan Tamansari', textCenterX, y + 23.8, { align: 'center' });
+      doc.text('Kota Tasikmalaya, Kode Pos 46191', textCenterX, y + 27.3, { align: 'center' });
+      doc.text('Telepon (0265) 330634, 333092 Faksimil (0265) 325812', textCenterX, y + 30.8, { align: 'center' });
+      doc.text('Laman: http://unsil.ac.id/fakultas/fakultas-pertanian/ Pos-el: fp@unsil.ac.id', textCenterX, y + 34.3, { align: 'center' });
+
+      y += 37;
+      doc.setLineWidth(0.7);
+      doc.line(marginX, y, pageWidth - marginX, y);
+      doc.setLineWidth(0.25);
+      doc.line(marginX, y + 1.1, pageWidth - marginX, y + 1.1);
+
+      // 2. JUDUL & NOMOR TRANSAKSI
+      y += 9;
       doc.setFont('times', 'bold');
-      doc.setFontSize(13);
-      doc.text('BUKTI PENYEWAAN LAHAN PERCOBAAN / FASILITAS', 105, 45, { align: 'center' });
-      doc.setFont('times', 'normal');
-      doc.setFontSize(10);
-      doc.text(`Nomor Dokumen: ${rental.rental_id || '-'}`, 105, 50.5, { align: 'center' });
+      doc.setFontSize(12.5);
+      const titleText = 'FORMULIR PENGGUNAAN LAHAN / RUMAH KACA';
+      doc.text(titleText, pageWidth / 2, y, { align: 'center' });
+      const titleW = doc.getTextWidth(titleText);
+      doc.setLineWidth(0.35);
+      doc.line((pageWidth - titleW) / 2, y + 1, (pageWidth + titleW) / 2, y + 1);
 
-      // Rincian Data Penyewaan Lahan
-      const rows = [
-        ['ID Transaksi', String(rental.rental_id || '-')],
-        ['Jenis / Nama Lahan', `${rental.land_type || '-'} — ${rental.land_name || rental.land_id || '-'}`],
-        ['Luas Lahan Disewa', `${Number(rental.area_m2 || 0).toLocaleString('id-ID')} m² (dari kapasitas total ${Number(rental.total_area_m2 || 0).toLocaleString('id-ID')} m²)`],
-        ['Periode Penyewaan', `${formatDateIndo(rental.start_date)} s.d. ${formatDateIndo(rental.end_date)}`],
-        ['Nama Penyewa / Pemohon', `${rental.renter_name || '-'} (NIM/NIP: ${rental.renter_nim_nip || '-'})`],
-        ['Unit / Program Studi', String(rental.unit_prodi || '-')],
-        ['Jenis & Judul Kegiatan', `[${rental.activity_type || 'Penelitian'}] ${rental.activity_title || '-'}`],
-        ['Dosen Pembimbing', String(rental.supervisor_name || '-')],
-        ['Status Persetujuan', String(rental.status || 'pending_verification').toUpperCase()],
-        ['Keterangan Tambahan', String(rental.notes || '-')],
+      y += 5.5;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(11);
+      const nomorPrefix = 'Nomor Transaksi: ';
+      const nomorVal = String(rental.rental_id || '-');
+      const totalNomorW = doc.getTextWidth(nomorPrefix) + doc.setFont('times', 'bold').getTextWidth(nomorVal);
+      const nomorStartX = (pageWidth - totalNomorW) / 2;
+      doc.setFont('times', 'normal');
+      doc.text(nomorPrefix, nomorStartX, y);
+      doc.setFont('times', 'bold');
+      doc.text(nomorVal, nomorStartX + doc.getTextWidth(nomorPrefix), y);
+
+      // 3. IDENTITAS PEMOHON
+      y += 9;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(11);
+      doc.text('Yang bertanda tangan di bawah ini sebagai:', marginX, y);
+      y += 6;
+
+      const infoRows = [
+        ['Nama Pemohon', namaPemohon, true],
+        ['Unit / Program Studi', unitProdi, false],
+        ['Email / No. HP', `${emailPemohon} / ${phonePemohon}`, false],
+        ['Dosen Pembimbing / PJ', dosenPembimbing, false],
+        ['Topik Kegiatan / Penelitian', `[${jenisKegiatan}] ${judulKegiatan}`, false],
       ];
 
+      for (const [label, val, isBold] of infoRows) {
+        doc.setFont('times', 'normal');
+        doc.text(label, marginX, y);
+        doc.text(':', marginX + 52, y);
+        doc.setFont('times', isBold ? 'bold' : 'normal');
+        const wrapped = doc.splitTextToSize(String(val || '-'), contentWidth - 56);
+        doc.text(wrapped, marginX + 55, y);
+        y += Math.max(1, wrapped.length) * 5.2 + 0.6;
+      }
+
+      // 4. TABEL RINGKASAN PENGGUNAAN LAHAN (4 KOLOM)
+      y += 3;
+      const jenisNamaLahan = `${rental.land_type || '-'} — ${rental.land_name || rental.land_id || '-'}`;
+      const luasDisewa = `${Number(rental.area_m2 || 0).toLocaleString('id-ID')} m²`;
+      const periodePenggunaan = `${formatDateIndo(rental.start_date)} s.d. ${formatDateIndo(rental.end_date)}`;
+
       doc.autoTable({
-        startY: 56,
-        margin: { left: 16, right: 16 },
+        startY: y,
+        margin: { left: marginX, right: marginX },
         theme: 'grid',
-        styles: { font: 'times', fontSize: 10, cellPadding: 2.8, textColor: [20, 20, 20] },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55, fillColor: [244, 247, 245] } },
-        body: rows,
+        headStyles: {
+          fillColor: [240, 240, 240],
+          textColor: [0, 0, 0],
+          font: 'times',
+          fontStyle: 'bold',
+          fontSize: 10,
+          halign: 'center',
+          valign: 'middle',
+        },
+        styles: {
+          font: 'times',
+          fontSize: 10,
+          cellPadding: 3,
+          textColor: [0, 0, 0],
+          lineColor: [180, 180, 180],
+          lineWidth: 0.25,
+          valign: 'middle',
+        },
+        columnStyles: {
+          0: { cellWidth: 58, halign: 'left' },
+          1: { cellWidth: 26, halign: 'center' },
+          2: { cellWidth: 58, halign: 'center' },
+          3: { cellWidth: 32, halign: 'center' },
+        },
+        head: [['Jenis / Nama Lahan', 'Luas yang Disewa', 'Periode Penggunaan', 'Jenis Kegiatan']],
+        body: [[jenisNamaLahan, luasDisewa, periodePenggunaan, jenisKegiatan]],
       });
 
-      // Blok Pengesahan 4 Pihak:
-      // 1. Disetujui Kepala Laboratorium | 2. Paraf Laboran | 3. Mengetahui Dosen Pembimbing | 4. Pemohon
-      const sigY = (doc.lastAutoTable?.finalY || 145) + 12;
-      const today = new Date();
-      const tanggalCetak = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
+      // 5. STATUS PERMOHONAN & PERNYATAAN PEMOHON
+      y = (doc.lastAutoTable?.finalY || y + 25) + 8;
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10.5);
+      doc.text(`Status Permohonan: ${statusDisplay}`, marginX, y);
+
+      y += 7;
       doc.setFont('times', 'normal');
       doc.setFontSize(10);
-      doc.text(`Tasikmalaya, ${tanggalCetak}`, 190, sigY - 4, { align: 'right' });
+      const pernyataan =
+        'Pernyataan Pemohon: Saya bersedia memasang label identitas pada petak/rak, menjaga kebersihan area kerja, serta membongkar polibag dan sisa tanaman paling lambat 7 hari setelah tanggal estimasi selesai. Apabila melewati 14 hari tanpa pengajuan perpanjangan tertulis, laboran berhak membersihkan petak untuk pengguna berikutnya.';
+      const wrappedPernyataan = doc.splitTextToSize(pernyataan, contentWidth);
+      doc.text(wrappedPernyataan, marginX, y, { align: 'justify', maxWidth: contentWidth });
+      y += wrappedPernyataan.length * 4.8 + 10;
 
-      const kalabName = rental.approved_by || '........................................';
-      const laboranName = rental.verified_by || '........................................';
-      const dosbimName = rental.supervisor_name || '........................................';
-      const pemohonName = rental.renter_name || '........................................';
+      // 6. BLOK TANDA TANGAN 3 KOLOM SESUAI FORMAT LAMPIRAN
+      const tglSource = rental.approved_at || rental.created_at || new Date().toISOString();
+      const tglObj = new Date(tglSource);
+      const tanggalCetak = Number.isNaN(tglObj.getTime())
+        ? formatDateIndo(new Date().toISOString())
+        : `${tglObj.getDate()} ${months[tglObj.getMonth()]} ${tglObj.getFullYear()}`;
 
-      // Baris 1 Tanda Tangan: Kepala Laboratorium (Kiri) & Paraf Laboran (Kanan)
-      doc.text('Disetujui oleh,', 55, sigY + 4, { align: 'center' });
-      doc.text('Kepala Laboratorium', 55, sigY + 9, { align: 'center' });
-      doc.text('Paraf Verifikasi,', 155, sigY + 4, { align: 'center' });
-      doc.text('Laboran Pengelola', 155, sigY + 9, { align: 'center' });
+      const col1X = marginX + 27;
+      const col2X = pageWidth / 2;
+      const col3X = pageWidth - marginX - 27;
 
-      doc.setFont('times', 'bold');
-      doc.text(`( ${kalabName} )`, 55, sigY + 30, { align: 'center' });
-      doc.text(`( ${laboranName} )`, 155, sigY + 30, { align: 'center' });
-
-      // Baris 2 Tanda Tangan: Mengetahui Dosen Pembimbing (Kiri) & Pemohon (Kanan)
-      const sigY2 = sigY + 40;
       doc.setFont('times', 'normal');
-      doc.text('Mengetahui,', 55, sigY2, { align: 'center' });
-      doc.text('Dosen Pembimbing', 55, sigY2 + 5, { align: 'center' });
-      doc.text('Pemohon / Penyewa,', 155, sigY2, { align: 'center' });
-      doc.text('Penanggung Jawab Lahan', 155, sigY2 + 5, { align: 'center' });
+      doc.setFontSize(10);
+      doc.text('Menyetujui,', col1X, y, { align: 'center' });
+      doc.text('Kepala Laboratorium Produksi', col1X, y + 5, { align: 'center' });
+
+      doc.text('Mengetahui,', col2X, y, { align: 'center' });
+      doc.text('Dosen Pembimbing / PJ', col2X, y + 5, { align: 'center' });
+
+      doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
+      doc.text('Pemohon', col3X, y + 5, { align: 'center' });
+
+      const nameY = y + 27;
+      const dotsLine = '...............................................';
+      const kalabDisplay = String(rental.land_pic_name || rental.approved_by || '').trim();
+      const dosbimDisplay = dosenPembimbing !== '-' ? dosenPembimbing : '';
+      const pemohonDisplay = namaPemohon !== '-' ? namaPemohon : '';
 
       doc.setFont('times', 'bold');
-      doc.text(`( ${dosbimName} )`, 55, sigY2 + 26, { align: 'center' });
-      doc.text(`( ${pemohonName} )`, 155, sigY2 + 26, { align: 'center' });
+      doc.setFontSize(9.5);
+      doc.text(kalabDisplay || dotsLine, col1X, nameY, { align: 'center' });
+      doc.text(dosbimDisplay || dotsLine, col2X, nameY, { align: 'center' });
+      doc.text(pemohonDisplay || dotsLine, col3X, nameY, { align: 'center' });
+
+      doc.setFont('times', 'italic');
+      doc.setFontSize(8.5);
+      doc.setTextColor(60, 60, 60);
+      doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.5, { align: 'center' });
+      doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.5, { align: 'center' });
+      doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.5, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
       let binary = '';
       for (let i = 0; i < pdfBytes.length; i++) binary += String.fromCharCode(pdfBytes[i]);
       const base64DataUrl = 'data:application/pdf;base64,' + btoa(binary);
-      const fileName = `Bukti_Penyewaan_Lahan_${rental.rental_id || 'SILARAS'}.pdf`;
+      const fileName = `Formulir_Penggunaan_Lahan_${rental.rental_id || 'SILARAS'}.pdf`;
       return { pdfBlob, base64DataUrl, fileName };
     },
 
@@ -1245,11 +1369,11 @@ export function createDocGeneratorMixin() {
         a.href = downloadUrl;
         a.target = '_blank';
         a.rel = 'noopener';
-        a.download = `Bukti_Penyewaan_Lahan_${rental.rental_id || 'SILARAS'}.pdf`;
+        a.download = `Formulir_Penggunaan_Lahan_${rental.rental_id || 'SILARAS'}.pdf`;
         document.body.appendChild(a);
         a.click();
         setTimeout(() => a.remove(), 1500);
-        this.showToast('Mengunduh Bukti Penyewaan Lahan (.pdf) dari Google Drive...');
+        this.showToast('Mengunduh Formulir Penggunaan Lahan (.pdf) dari Google Drive...');
         return;
       }
 
