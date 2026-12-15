@@ -13,7 +13,7 @@ export const CONFIG = {
 export function createConfigMixin() {
   return {
     // STATE MATRIKS HAK AKSES GRANULAR
-    availableRoles: ['Super Admin', 'Admin', 'Petugas Gudang', 'Laboran', 'Kepala Laboratorium', 'User'],
+    availableRoles: ['Super Admin', 'Admin', 'Petugas Gudang', 'Laboran', 'Kepala Laboratorium', 'Dosen / PJ', 'User'],
 
     permissionModules: [
       { key: 'master_data', label: 'Master Data Barang' },
