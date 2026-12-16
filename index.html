@@ -3409,6 +3409,15 @@
                                       class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Alat
                               </button>
+
+                              <!-- [BARU] Tombol Tambah Alat khusus Peminjaman Penelitian -->
+                              <button type="button"
+                                      x-show="String(l.activity_type || '').trim().toLowerCase() === 'penelitian' && ['pending_verification','verified_laboran','approved','borrowed'].includes(l.status) && (l.user_id === session?.user_id || hasRole('Laboran') || hasRole('Kepala Laboratorium') || isSuperAdmin())"
+                                      @click="openEditLoanItemsModal(l)"
+                                      class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold">
+                                <i class="fa-solid fa-plus mr-1"></i>Tambah Alat
+                              </button>
+
                               <button type="button" x-show="l.status === 'pending_verification' && hasRole('Laboran')"
                                       @click="processStep('loan', l.loan_id, 'verify_laboran')"
                                       class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold">
