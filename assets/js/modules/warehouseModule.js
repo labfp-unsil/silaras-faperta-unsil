@@ -404,6 +404,29 @@ export function createWarehouseModule() {
           this.whDetailModal = { open: true, item };
         },
 
+	getWhItemOutHistory(item) {
+      if (!item) return [];
+      const itemId = String(item.item_id || '').trim().toLowerCase();
+      const itemName = String(item.item_name || '').trim().toLowerCase();
+      const trxs = Array.isArray(this.warehouseData?.transactions) ? this.warehouseData.transactions : [];
+
+      return trxs
+        .filter((t) => {
+          const isOut = String(t.trx_type || t.type || '').trim().toUpperCase() === 'OUT';
+          if (!isOut) return false;
+          const matchId = itemId && String(t.item_id || '').trim().toLowerCase() === itemId;
+          const matchName = itemName && String(t.item_name || '').trim().toLowerCase() === itemName;
+          return matchId || matchName;
+        })
+        .map((t) => ({
+          person: t.taker_name || '-',
+          course: t.course_name || '-',
+          lab: t.destination_lab_name || t.destination_lab_id || '-',
+          qty: `${t.qty ?? 0} ${t.unit || item.unit || ''}`.trim(),
+          date: String(t.trx_date || t.created_at || '-').slice(0, 10)
+        }));
+    },
+
     openWhEditModal(item) {
       this.whDetailModal.open = false;
       const cat = item.category || 'Bahan';
