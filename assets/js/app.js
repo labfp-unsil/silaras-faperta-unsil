@@ -258,22 +258,33 @@ Alpine.data('silarasApp', () => ({
             // Jika berada di menu antrean transaksi/dashboard, tarik apiGetDashboardData dulu agar tabel langsung ter-update seketika
             if (['pinjam_alat', 'guna_bahan', 'booking_ruang', 'pengajuan_praktikum', 'sewa_lahan', 'verifikasi', 'dashboard'].includes(menu)) {
               const dashRes = await this.runGasSilent('apiGetDashboardData', this.session.token);
-              if (dashRes) this.dashData = this.normalizeDashboardPayload(dashRes);
+              if (dashRes) {
+                const nextDash = this.normalizeDashboardPayload(dashRes);
+                if (JSON.stringify(this.dashData) !== JSON.stringify(nextDash)) {
+                  this.dashData = nextDash;
+                }
+              }
             }
             await this.loadWorkspaceBundle(true);
             if (['inv_alat', 'inv_bahan', 'inv_kimia'].includes(menu)) {
               const cat = this.currentInvCategory();
               if (this.invLocationFilter === 'ALL') {
-                this.inventoryList = this.invCache[cat] || [];
+                const nextList = this.invCache[cat] || [];
+                if (JSON.stringify(this.inventoryList) !== JSON.stringify(nextList)) {
+                  this.inventoryList = nextList;
+                }
               } else {
                 const res = await this.runGasSilent('apiGetInventory', this.session.token, cat, this.invLocationFilter);
-                this.inventoryList = res.items || [];
+                const nextItems = res.items || [];
+                if (JSON.stringify(this.inventoryList) !== JSON.stringify(nextItems)) {
+                  this.inventoryList = nextItems;
+                }
               }
             } else if (menu === 'alat_rusak') {
-			  await this.loadDamagedEquipment(true, true);
-			} else if (menu === 'gudang' && typeof this.loadWarehouse === 'function') {
-			  this.loadWarehouse(true);
-			}
+              await this.loadDamagedEquipment(true, true);
+            } else if (menu === 'gudang' && typeof this.loadWarehouse === 'function') {
+              await this.loadWarehouse(true);
+            }
           } catch (_) {
             // Abaikan error jaringan sementara pada sinkronisasi latar belakang
           } finally {
@@ -374,21 +385,28 @@ Alpine.data('silarasApp', () => ({
             const res = await runner('apiGetWorkspaceBundle', this.session.token);
             if (!res) return;
 
-            this.dashData = this.normalizeDashboardPayload(res);
+            const nextDash = this.normalizeDashboardPayload(res);
+            if (JSON.stringify(this.dashData) !== JSON.stringify(nextDash)) {
+              this.dashData = nextDash;
+            }
             this.invCache = {
               Alat: res.inv_alat || res.inv_equipment || [],
               Bahan: res.inv_bahan || res.inv_materials || [],
               'Bahan Kimia': res.inv_kimia || res.inv_chemicals || []
             };
-            if (['inv_alat','inv_bahan','inv_kimia'].includes(this.activeMenu)) {
-              this.inventoryList = this.invCache[this.currentInvCategory()] || [];
+            if (['inv_alat','inv_bahan','inv_kimia'].includes(this.activeMenu) && this.invLocationFilter === 'ALL') {
+              const nextInv = this.invCache[this.currentInvCategory()] || [];
+              if (JSON.stringify(this.inventoryList) !== JSON.stringify(nextInv)) {
+                this.inventoryList = nextInv;
+              }
             }
 
-            if (res.warehouse) {
+            if (res.warehouse && JSON.stringify(this.warehouseData) !== JSON.stringify(res.warehouse)) {
               this.warehouseData = res.warehouse;
             }
-            if (Array.isArray(res.master_items)) {
+            if (Array.isArray(res.master_items) && JSON.stringify(this.masterItemsList) !== JSON.stringify(res.master_items)) {
               this.masterItemsList = res.master_items;
+            }
             }
             if (res.role_permissions) {
               this.initPermissionMatrix(res.role_permissions);
