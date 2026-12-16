@@ -54,6 +54,10 @@ Alpine.data('silarasApp', () => ({
 
   dashData: { stats: {}, land_areas: [], land_rentals: [], bookings: [], loans: [], usages: [], notifications: [] },
 
+  dashCalMonth: new Date().toISOString().slice(0, 7), // Format YYYY-MM
+
+  dashCalSelectedDate: new Date().toISOString().slice(0, 10), // Format YYYY-MM-DD
+
   imagePreviewModal: { open: false, url: '', title: '' },
 
   cameraModal: { open: false, target: '', stream: null },
@@ -561,6 +565,92 @@ Alpine.data('silarasApp', () => ({
             borrowPct: Math.round((borrowed / total) * 100),
             damagePct: Math.round((damaged / total) * 100)
           };
+        },
+
+  // [BARU] Visualisasi Okupansi Penyewaan Lahan di Dashboard
+  dashLandUtilizationStats() {
+          const today = new Date().toISOString().slice(0, 10);
+          const defaultAreas = [
+            { land_id: 'LND-KERING', land_type: 'Lahan Kering', land_name: 'Lahan Kering Percobaan', total_area_m2: 3047 },
+            { land_id: 'LND-BASAH', land_type: 'Lahan Basah', land_name: 'Lahan Basah / Sawah', total_area_m2: 3488 },
+            { land_id: 'LND-GH', land_type: 'Rumah Kaca', land_name: 'Rumah Kaca (Greenhouse)', total_area_m2: 64 }
+          ];
+          const areas = (Array.isArray(this.dashData?.land_areas) && this.dashData.land_areas.length > 0)
+            ? this.dashData.land_areas
+            : defaultAreas;
+          const rentals = Array.isArray(this.dashData?.land_rentals) ? this.dashData.land_rentals : [];
+          const activeStatuses = ['pending_verification', 'verified_laboran', 'approved', 'approved_kalab', 'active'];
+
+          return areas.map((a) => {
+            const total = Math.max(1, Number(a.total_area_m2 || 0));
+            const activeList = rentals.filter((r) => {
+              const sameLand = String(r.land_id || '') === String(a.land_id || '') ||
+                String(r.land_type || '').toLowerCase() === String(a.land_type || '').toLowerCase();
+              const isActive = activeStatuses.includes(String(r.status || '').toLowerCase());
+              const endDate = String(r.end_date || '').slice(0, 10);
+              return sameLand && isActive && (!endDate || endDate >= today);
+            });
+            const used = activeList.reduce((acc, r) => acc + Number(r.area_m2 || 0), 0);
+            const remaining = Math.max(0, total - used);
+            const pct = Math.min(100, Math.round((used / total) * 100));
+            return {
+              land_id: a.land_id,
+              land_name: a.land_name || a.land_type || a.land_id,
+              land_type: a.land_type || '-',
+              total,
+              used,
+              remaining,
+              pct,
+              activeCount: activeList.length
+            };
+          });
+        },
+
+  // [BARU] Helper Kalender Penggunaan Lab di Dashboard
+  dashCalendarMonthLabel() {
+          const [y, m] = String(this.dashCalMonth || new Date().toISOString().slice(0, 7)).split('-').map(Number);
+          const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+          return `${months[(m || 1) - 1]} ${y}`;
+        },
+
+  shiftDashCalendarMonth(delta) {
+          const [y, m] = String(this.dashCalMonth || new Date().toISOString().slice(0, 7)).split('-').map(Number);
+          const d = new Date(y, (m || 1) - 1 + delta, 1);
+          this.dashCalMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        },
+
+  dashCalendarCells() {
+          const [y, m] = String(this.dashCalMonth || new Date().toISOString().slice(0, 7)).split('-').map(Number);
+          const firstDay = new Date(y, m - 1, 1).getDay(); // 0=Min .. 6=Sab
+          const daysInMonth = new Date(y, m, 0).getDate();
+          const today = new Date().toISOString().slice(0, 10);
+          const bookings = (this.dashData?.bookings || []).filter(
+            (b) => !['rejected', 'cancelled'].includes(String(b.status || '').toLowerCase())
+          );
+
+          const cells = [];
+          for (let i = 0; i < firstDay; i++) cells.push({ empty: true, key: `e-${i}` });
+          for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const dayEvents = bookings.filter((b) => String(b.booking_date || '').slice(0, 10) === dateStr);
+            cells.push({
+              empty: false,
+              key: dateStr,
+              day,
+              dateStr,
+              isToday: dateStr === today,
+              count: dayEvents.length
+            });
+          }
+          return cells;
+        },
+
+  dashCalendarSelectedEvents() {
+          const target = String(this.dashCalSelectedDate || '').slice(0, 10);
+          return (this.dashData?.bookings || [])
+            .filter((b) => !['rejected', 'cancelled'].includes(String(b.status || '').toLowerCase()))
+            .filter((b) => String(b.booking_date || '').slice(0, 10) === target)
+            .sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')));
         },
 
   upcomingRoomSchedules() {
