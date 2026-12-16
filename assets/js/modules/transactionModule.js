@@ -1,6 +1,16 @@
 export function createTransactionModule() {
   return {
-    loanForm: { lab_id: '', loan_date: new Date().toISOString().slice(0,10), due_date: new Date().toISOString().slice(0,10), purpose: '', items: [] },
+    loanForm: {
+      lab_id: '',
+      loan_date: new Date().toISOString().slice(0,10),
+      due_date: new Date().toISOString().slice(0,10),
+      purpose: '',
+      research_topic: '',
+      supervisor_mode: 'registered',
+      supervisor_name: '',
+      supervisor_is_manual: false,
+      items: []
+    },
 
     uniqueLoanItems(items) {
           const map = new Map();
@@ -927,8 +937,9 @@ export function createTransactionModule() {
           try {
             const loanPayload = {
               ...this.loanForm,
-              supervisor_name: this.isApplicantLecturer() ? '' : this.loanForm.supervisor_name,
-              supervisor_is_manual: this.isApplicantLecturer() ? false : this.loanForm.supervisor_is_manual
+              research_topic: String(this.loanForm.research_topic || '').trim(),
+              supervisor_name: this.isApplicantLecturer() ? '' : String(this.loanForm.supervisor_name || '').trim(),
+              supervisor_is_manual: this.isApplicantLecturer() ? false : Boolean(this.loanForm.supervisor_is_manual)
             };
             const res = await this.runGas('apiCreateEquipmentLoan', this.session.token, loanPayload);
             const createdLoanId = res?.loan_id || res?.loan?.loan_id;
@@ -936,7 +947,7 @@ export function createTransactionModule() {
               try {
                 const labObj = (this.publicData?.labs || []).find((l) => l.lab_id === this.loanForm.lab_id);
                 const generated = await this.generateEquipmentLoanDoc({
-                  ...this.loanForm,
+                  ...loanPayload,
                   loan_id: createdLoanId,
                   lab_name: labObj?.lab_name || this.loanForm.lab_id,
                   borrower_name: this.session?.full_name || '-',
@@ -957,6 +968,8 @@ export function createTransactionModule() {
             this.showToast(res.message || 'Permohonan peminjaman alat berhasil dikirim');
             this.loanForm.items = [];
             this.loanForm.purpose = '';
+            this.loanForm.research_topic = '';
+            this.loanForm.supervisor_name = '';
             await this.loadDashboard();
           } catch (e) {
             this.showToast(e.message, 'error');
