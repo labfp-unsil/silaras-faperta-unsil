@@ -1212,6 +1212,97 @@
             </div>
           </div>
 
+          <!-- [BARU] VISUALISASI PENYEWAAN LAHAN & KALENDER PENGGUNAAN LAB -->
+          <div class="grid lg:grid-cols-2 gap-4">
+            <!-- 1. Visualisasi Okupansi Penyewaan Lahan -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-emerald-950 text-sm">
+                  <i class="fa-solid fa-seedling text-emerald-600 mr-2"></i>Visualisasi Penyewaan Lahan
+                </h3>
+                <button type="button" @click="navigate('sewa_lahan')" class="text-xs font-semibold text-emerald-700 hover:underline">Kelola Lahan</button>
+              </div>
+              <div class="space-y-3.5">
+                <template x-for="land in dashLandUtilizationStats()" :key="land.land_id">
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-slate-800" x-text="land.land_name"></span>
+                      <span class="font-bold text-emerald-800" x-text="land.pct + '% Terpakai'"></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300"
+                           :class="land.pct >= 85 ? 'bg-rose-500' : (land.pct >= 60 ? 'bg-amber-500' : 'bg-emerald-600')"
+                           :style="`width: ${land.pct}%`"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500">
+                      <span>Terpakai: <b class="text-slate-700" x-text="land.used + ' m²'"></b> / <span x-text="land.total + ' m²'"></span></span>
+                      <span>Sisa: <b class="text-emerald-700" x-text="land.remaining + ' m²'"></b> • <span x-text="land.activeCount + ' aktif'"></span></span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <!-- 2. Kalender Penggunaan Laboratorium -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-emerald-950 text-sm">
+                  <i class="fa-solid fa-calendar-check text-indigo-600 mr-2"></i>Kalender Penggunaan Lab
+                </h3>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" @click="shiftDashCalendarMonth(-1)" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs text-slate-700">
+                    <i class="fa-solid fa-chevron-left"></i>
+                  </button>
+                  <span class="text-xs font-bold text-slate-800 min-w-[105px] text-center" x-text="dashCalendarMonthLabel()"></span>
+                  <button type="button" @click="shiftDashCalendarMonth(1)" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs text-slate-700">
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Grid Hari -->
+              <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500">
+                <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+              </div>
+              <div class="grid grid-cols-7 gap-1">
+                <template x-for="cell in dashCalendarCells()" :key="cell.key">
+                  <div>
+                    <div x-show="cell.empty" class="h-9"></div>
+                    <button type="button" x-show="!cell.empty"
+                            @click="dashCalSelectedDate = cell.dateStr"
+                            :class="dashCalSelectedDate === cell.dateStr
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : (cell.isToday ? 'bg-emerald-50 text-emerald-900 border-emerald-400' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50')"
+                            class="w-full h-9 rounded-lg border flex flex-col items-center justify-center text-xs font-semibold relative transition">
+                      <span x-text="cell.day"></span>
+                      <span x-show="cell.count > 0"
+                            :class="dashCalSelectedDate === cell.dateStr ? 'bg-lime-300 text-slate-900' : 'bg-indigo-100 text-indigo-800'"
+                            class="text-[9px] font-bold px-1 rounded-full leading-tight"
+                            x-text="cell.count"></span>
+                    </button>
+                  </div>
+                </template>
+              </div>
+
+              <!-- Detail Agenda Tanggal Terpilih -->
+              <div class="pt-2 border-t border-slate-100 space-y-1.5 max-h-36 overflow-y-auto">
+                <p class="text-[11px] font-bold text-slate-600">
+                  Agenda Tanggal <span class="text-indigo-700" x-text="dashCalSelectedDate"></span>:
+                </p>
+                <template x-for="ev in dashCalendarSelectedEvents()" :key="ev.booking_id">
+                  <div class="px-2.5 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-100 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                      <p class="font-bold text-slate-900 truncate" x-text="(ev.lab_name || ev.lab_id) + ' • ' + (ev.activity_title || ev.purpose || 'Kegiatan Lab')"></p>
+                      <p class="text-[10px] text-slate-600 truncate" x-text="String(ev.start_time || '').slice(0,5) + '-' + String(ev.end_time || '').slice(0,5) + ' WIB • ' + (ev.pic_name || '-')"></p>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded bg-white text-indigo-800 font-bold text-[10px] shrink-0" x-text="ev.activity_type || 'Lab'"></span>
+                  </div>
+                </template>
+                <p x-show="dashCalendarSelectedEvents().length === 0" class="text-[11px] text-slate-400 italic">Tidak ada jadwal penggunaan lab pada tanggal ini.</p>
+              </div>
+            </div>
+          </div>
+
           <!-- KALENDER AGENDA RUANGAN & DAFTAR PEMINJAM ALAT AKTIF -->
           <div class="grid lg:grid-cols-2 gap-4">
             <!-- Jadwal Penggunaan Ruangan Terdekat -->
