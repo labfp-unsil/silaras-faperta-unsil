@@ -222,6 +222,9 @@ export function createDocGeneratorMixin() {
       doc.text('Yang bertanda tangan di bawah ini:', marginX, y);
       y += 5.5;
 
+      const researchTopicVal = String(loan.research_topic || '').trim();
+      const supervisorInfoVal = String(loan.supervisor_signed_by || loan.supervisor_name || '').trim();
+
       const infoRows = [
         ['Nama Lengkap', namaPeminjam, true],
         ['NIM / NIP', nimNip, false],
@@ -230,6 +233,8 @@ export function createDocGeneratorMixin() {
         ['Laboratorium Tujuan', namaLab, true],
         ['Tanggal Peminjaman', `${formatDateIndo(loan.loan_date)} s.d. ${formatDateIndo(loan.due_date)}`, false],
         ['Tujuan Peminjaman', loan.purpose || '-', false],
+        ...(researchTopicVal ? [['Topik Penelitian', researchTopicVal, false]] : []),
+        ...(supervisorInfoVal ? [['Dosen Pembimbing', supervisorInfoVal, false]] : []),
       ];
 
       for (const [label, val, isBold] of infoRows) {
