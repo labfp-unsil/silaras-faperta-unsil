@@ -43,7 +43,7 @@ export function createWarehouseModule() {
       kasubag_nip: ''
     },
 
-    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', qty_unit: 'Botol', stock_qty: '', stock_unit: '', photo_base64: '', photo_url: '' },
+    whInForm: { category: 'Alat', trx_date: new Date().toISOString().slice(0,10), item_id: '', item_name: '', course_name: '', maker_type_spec: '', unit: '', acquisition_year: '', bmn_category: '', batch_lot: '', expiry_date: '', cas_number: '', grade: '', ghs_symbol: '', qty: '', qty_unit: 'Botol', stock_qty: '', stock_unit: '', photo_base64: '', photo_url: '' },
 
     whInSuggestions: [],
 
@@ -376,11 +376,12 @@ export function createWarehouseModule() {
 
     resetWhInForm(keepCategory = false) {
           const cat = keepCategory ? (this.whInForm.category || 'Alat') : 'Alat';
-          this.whInForm = {
-            category: cat,
-            trx_date: new Date().toISOString().slice(0, 10),
-            item_id: '',
-            item_name: '',
+		  this.whInForm = {
+			category: cat,
+			trx_date: new Date().toISOString().slice(0, 10),
+			item_id: '',
+			item_name: '',
+			course_name: '',
             maker_type_spec: '',
             unit: '',
             acquisition_year: '',
