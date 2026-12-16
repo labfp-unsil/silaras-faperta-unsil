@@ -216,11 +216,11 @@ export function createWarehouseModule() {
           ? currentAvail
           : Math.max(0, (cumIn > 0 ? cumIn : baseTotal) - totalOut);
 
-        const totalDisplay = isChem && st.stock_qty !== undefined
+        const totalDisplay = hasDualUnit && st.stock_qty !== undefined && st.stock_qty !== null
           ? `${totalNum} ${unitLabel} (${Number(st.stock_qty || 0)} ${st.stock_unit || st.unit || ''})`
           : `${totalNum} ${unitLabel}`;
 
-        const sisaDisplay = isChem && st.stock_qty !== undefined
+        const sisaDisplay = hasDualUnit && st.stock_qty !== undefined && st.stock_qty !== null
           ? `${sisaNum} ${unitLabel} (${Number(st.stock_qty || 0)} ${st.stock_unit || st.unit || ''})`
           : `${sisaNum} ${unitLabel}`;
 
