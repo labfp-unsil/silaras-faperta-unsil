@@ -4430,11 +4430,15 @@
       <div class="text-xs space-y-1.5 bg-slate-50 p-4 rounded-xl">
         <p><b>Spesifikasi:</b> <span x-text="invDetailModal.item?.maker_type_spec || '-'"></span></p>
         <p><b>Lokasi:</b> <span x-text="invDetailModal.item?.location_name || invDetailModal.item?.lab_name || (dashData.laboratories || session?.accessible_labs || []).find(l => l.lab_id === invDetailModal.item?.location_id)?.lab_name || invDetailModal.item?.location_id || '-'"></span></p>
-        <p x-show="currentInvCategory() !== 'Bahan Kimia'"><b>Stok Tersedia:</b> <span class="font-bold text-emerald-700" x-text="invDetailModal.item?.qty_available + ' ' + (invDetailModal.item?.unit || '')"></span></p>
-        <template x-if="currentInvCategory() === 'Bahan Kimia'">
+        <p x-show="currentInvCategory() === 'Alat'"><b>Stok Tersedia:</b> <span class="font-bold text-emerald-700" x-text="invDetailModal.item?.qty_available + ' ' + (invDetailModal.item?.unit || '')"></span></p>
+        <template x-if="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())">
           <div class="space-y-1 pt-1 border-t">
-            <p><b>Kuantitas (Kemasan):</b> <span class="font-bold text-slate-900" x-text="(invDetailModal.item?.qty_available ?? 0) + ' ' + (invDetailModal.item?.qty_unit || 'Botol')"></span></p>
+            <p><b>Kuantitas (Kemasan):</b> <span class="font-bold text-slate-900" x-text="(invDetailModal.item?.qty_available ?? 0) + ' ' + (invDetailModal.item?.qty_unit || invDetailModal.item?.unit || '')"></span></p>
             <p><b>Stok (Penggunaan):</b> <span class="font-bold text-emerald-700" x-text="(invDetailModal.item?.stock_qty ?? invDetailModal.item?.qty_available ?? 0) + ' ' + (invDetailModal.item?.stock_unit || invDetailModal.item?.unit || '')"></span></p>
+          </div>
+        </template>
+        <template x-if="currentInvCategory() === 'Bahan Kimia'">
+          <div class="space-y-1">
             <p><b>CAS:</b> <span x-text="invDetailModal.item?.cas_number || '-'"></span> | <b>Grade:</b> <span x-text="invDetailModal.item?.grade || '-'"></span></p>
             <p><b>GHS / Class:</b> <span x-text="(invDetailModal.item?.ghs_symbol || '-') + ' / ' + (invDetailModal.item?.hazard_class || '-')"></span></p>
             <p><b>Posisi Rak:</b> <span x-text="invDetailModal.item?.storage_position || '-'"></span></p>
@@ -4615,12 +4619,12 @@
                    placeholder="Pilih riwayat atau ketik..."
                    class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
-          <div x-show="currentInvCategory() !== 'Bahan Kimia'">
+          <div x-show="currentInvCategory() === 'Alat'">
             <label class="block font-bold mb-1">Satuan *</label>
             <input type="text"
                    list="unitHistoryList"
                    x-model="invFormModal.data.unit"
-                   :required="currentInvCategory() !== 'Bahan Kimia'"
+                   :required="currentInvCategory() === 'Alat'"
                    placeholder="Pilih riwayat atau ketik..."
                    class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
@@ -4694,7 +4698,7 @@
 
         <template x-if="currentInvCategory() !== 'Alat'">
           <div class="space-y-3">
-            <div :class="currentInvCategory() === 'Bahan Kimia' ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'">
+            <div :class="['Bahan', 'Bahan Kimia'].includes(currentInvCategory()) ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'">
               <div>
                 <label class="block font-bold mb-1">Batch / Lot</label>
                 <input type="text" x-model="invFormModal.data.batch_lot" placeholder="Nomor batch" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
@@ -4703,26 +4707,26 @@
                 <label class="block font-bold mb-1">Kedaluwarsa</label>
                 <input type="date" x-model="invFormModal.data.expiry_date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
               </div>
-              <div x-show="currentInvCategory() !== 'Bahan Kimia'">
+              <div x-show="currentInvCategory() === 'Alat'">
                 <label class="block font-bold mb-1">Stok *</label>
-                <input type="number" step="any" min="0" x-model.number="invFormModal.data.qty_available" :required="currentInvCategory() !== 'Bahan Kimia'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+                <input type="number" step="any" min="0" x-model.number="invFormModal.data.qty_available" :required="currentInvCategory() === 'Alat'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
               </div>
             </div>
 
-            <!-- Pemisahan Kuantitas (Kemasan) & Stok Bersih khusus Bahan Kimia -->
-            <div x-show="currentInvCategory() === 'Bahan Kimia'" class="grid grid-cols-2 gap-2 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
+            <!-- Pemisahan Kuantitas (Kemasan) & Stok Bersih untuk Bahan & Bahan Kimia -->
+            <div x-show="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())" class="grid grid-cols-2 gap-2 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
               <div>
                 <label class="block font-bold text-emerald-950 mb-1">Kuantitas &amp; Satuan Kuantitas *</label>
                 <div class="flex gap-1.5">
-                  <input type="number" step="any" min="0" x-model.number="invFormModal.data.qty_available" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
-                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.qty_unit" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="Botol" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="number" step="any" min="0" x-model.number="invFormModal.data.qty_available" :required="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.qty_unit" :required="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())" placeholder="Pack / Botol" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
                 </div>
               </div>
               <div>
                 <label class="block font-bold text-emerald-950 mb-1">Stok &amp; Satuan Stok *</label>
                 <div class="flex gap-1.5">
-                  <input type="number" step="any" min="0" x-model.number="invFormModal.data.stock_qty" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
-                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.stock_unit" @input="invFormModal.data.unit = invFormModal.data.stock_unit" :required="currentInvCategory() === 'Bahan Kimia'" placeholder="mL / gr" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="number" step="any" min="0" x-model.number="invFormModal.data.stock_qty" :required="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())" placeholder="0" class="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl" />
+                  <input type="text" list="unitHistoryList" x-model="invFormModal.data.stock_unit" @input="invFormModal.data.unit = invFormModal.data.stock_unit" :required="['Bahan', 'Bahan Kimia'].includes(currentInvCategory())" placeholder="Pcs / mL / gr" class="w-24 px-2.5 py-2 border border-slate-300 bg-white rounded-xl" />
                 </div>
               </div>
             </div>
