@@ -2621,6 +2621,45 @@
                   <input type="text" x-model="bookingForm.supervisor_name" placeholder="Nama Dosen Pengampu Praktikum" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
 			  </div>
 			</div>
+
+			<!-- INTEGRASI PEMINJAMAN ALAT PADA PENGGUNAAN RUANGAN -->
+			<div class="pt-2 space-y-2.5 border-t border-slate-100">
+			  <div class="flex flex-wrap items-center justify-between gap-2">
+				<div>
+				  <label class="block text-xs font-bold text-slate-700">Alat Laboratorium yang Dipinjam (Opsional)</label>
+				  <p class="text-[11px] text-slate-500">Alat yang ditambahkan di sini akan otomatis terintegrasi ke pengajuan peminjaman alat.</p>
+				</div>
+				<button type="button"
+				  @click="openCatalogPickerModal('Alat', bookingForm.lab_id, 'booking_eq')"
+				  class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-700 text-emerald-900 font-bold text-xs hover:bg-emerald-100 transition">
+				  <i class="fa-solid fa-plus mr-1"></i> Pilih / Tambah Alat dari Katalog Lab
+				</button>
+			  </div>
+
+			  <div x-show="bookingForm.equipment_items && bookingForm.equipment_items.length > 0"
+				   class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+				<template x-for="(it, idx) in bookingForm.equipment_items" :key="it.eq_inv_id || it.item_id || idx">
+				  <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200 text-xs">
+					<div class="min-w-0 flex-1">
+					  <div class="font-bold text-slate-800 truncate" x-text="it.item_name"></div>
+					  <div class="text-[11px] text-slate-500 font-mono" x-text="(it.item_id || '-') + (it.unit ? ' • ' + it.unit : '')"></div>
+					</div>
+					<div class="flex items-center gap-2">
+					  <input type="number" min="1" :max="it.max_qty || it.qty_available || 999"
+						x-model.number="it.qty_requested"
+						@input="it.qty = it.qty_requested"
+						class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold text-slate-800">
+					  <button type="button"
+						@click="bookingForm.equipment_items.splice(idx, 1)"
+						class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-bold">
+						<i class="fa-solid fa-trash-can"></i>
+					  </button>
+					</div>
+				  </div>
+				</template>
+			  </div>
+			</div>
+
 			<div class="flex items-center gap-3 pt-2">
 			  <button type="button" @click="submitBooking()" class="px-6 py-2.5 rounded-xl bg-silaras-dark hover:bg-emerald-900 text-white text-sm font-bold shadow-sm transition">
 				Ajukan Penggunaan Ruangan
