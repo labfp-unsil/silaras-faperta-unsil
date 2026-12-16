@@ -39,6 +39,71 @@ export function createDocGeneratorMixin() {
       }
     },
 
+    // [BARU] Helper Paraf Verifikasi Laboran berupa QR kecil di pojok kiri bawah halaman
+    drawLaboranParafFooter({
+      doc,
+      marginX = 16,
+      docId = '',
+      verifierName = '',
+      verifiedAt = '',
+      isVerified = false,
+      buildQrDataUrl = null,
+      computeDocDigest = null,
+    }) {
+      if (!isVerified || !doc) return;
+
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const boxW = 64;
+      const boxH = 12.5;
+      const boxX = marginX;
+      const boxY = pageHeight - boxH - 6.5;
+
+      const cleanDocId = String(docId || 'SILARAS').trim();
+      const cleanName = String(verifierName || 'Laboran').trim();
+      const rawTime = String(verifiedAt || '').trim();
+      const timeLabel = rawTime
+        ? rawTime.replace('T', ' ').slice(0, 16)
+        : 'Terverifikasi';
+
+      // Bingkai paraf mini
+      doc.setDrawColor(16, 122, 87);
+      doc.setFillColor(244, 251, 248);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(boxX, boxY, boxW, boxH, 1.2, 1.2, 'FD');
+
+      // QR Code kecil (9.5 x 9.5 mm)
+      const qrSize = 9.5;
+      if (typeof buildQrDataUrl === 'function') {
+        const hashRaw = `${cleanDocId}|PARAF_LABORAN|${cleanName}|${rawTime}`;
+        const sigHash = typeof computeDocDigest === 'function' ? computeDocDigest(hashRaw) : cleanDocId;
+        const verifyUrl = new URL(window.location.origin + window.location.pathname);
+        verifyUrl.searchParams.set('verify_doc', cleanDocId);
+        verifyUrl.searchParams.set('paraf', String(sigHash).slice(0, 10));
+        const qrImg = buildQrDataUrl(verifyUrl.toString());
+        if (qrImg) {
+          doc.addImage(qrImg, 'PNG', boxX + 1.5, boxY + 1.5, qrSize, qrSize);
+        }
+      }
+
+      // Teks ringkas di kanan QR
+      const textX = boxX + qrSize + 3;
+      doc.setTextColor(12, 95, 68);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.2);
+      doc.text('PARAF VERIFIKASI LABORAN', textX, boxY + 3.8);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      const nameLine = doc.splitTextToSize(cleanName, boxW - qrSize - 4.5)[0] || cleanName;
+      doc.text(nameLine, textX, boxY + 7.2);
+
+      doc.setTextColor(100, 116, 139);
+      doc.setFontSize(5.5);
+      doc.text(`${timeLabel} • SILARAS`, textX, boxY + 10.4);
+      doc.setTextColor(0, 0, 0);
+    },
+
     async buildEquipmentLoanDocPayload(loan) {
       if (!loan) return null;
       const jsPDF = window.jspdf?.jsPDF;
@@ -595,6 +660,21 @@ export function createDocGeneratorMixin() {
           doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
         }
       }
+
+      this.drawLaboranParafFooter({
+        doc,
+        marginX,
+        docId: loan.loan_id || 'SILARAS',
+        verifierName: loan.verified_by || namaLaboran,
+        verifiedAt: loan.verified_at || loan.approved_at || loan.updated_at,
+        isVerified: Boolean(
+          loan.verified_by ||
+          loan.verified_at ||
+          ['verified_laboran', 'approved', 'approved_kalab', 'borrowed', 'return_requested', 'returned_partial', 'returned'].includes(String(loan.status || ''))
+        ),
+        buildQrDataUrl,
+        computeDocDigest,
+      });
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
@@ -1176,6 +1256,21 @@ export function createDocGeneratorMixin() {
         }
       }
 
+      this.drawLaboranParafFooter({
+        doc,
+        marginX,
+        docId: booking.booking_id || 'SILARAS',
+        verifierName: booking.verified_by || namaLaboran,
+        verifiedAt: booking.verified_at || booking.approved_at || booking.updated_at,
+        isVerified: Boolean(
+          booking.verified_by ||
+          booking.verified_at ||
+          ['verified_laboran', 'approved', 'approved_kalab', 'in_progress', 'completed'].includes(String(booking.status || ''))
+        ),
+        buildQrDataUrl,
+        computeDocDigest,
+      });
+
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
       let binary = '';
@@ -1681,6 +1776,21 @@ export function createDocGeneratorMixin() {
         doc.setTextColor(0, 0, 0);
       }
 
+      this.drawLaboranParafFooter({
+        doc,
+        marginX,
+        docId: rental.rental_id || 'SILARAS',
+        verifierName: rental.verified_by || 'Laboran Lahan',
+        verifiedAt: rental.verified_at || rental.approved_at || rental.updated_at,
+        isVerified: Boolean(
+          rental.verified_by ||
+          rental.verified_at ||
+          ['verified_laboran', 'approved', 'approved_kalab', 'active', 'completed'].includes(String(rental.status || ''))
+        ),
+        buildQrDataUrl,
+        computeDocDigest,
+      });
+
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
       let binary = '';
@@ -2126,30 +2236,27 @@ export function createDocGeneratorMixin() {
         );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
-        const colW = contentWidth / 3;
-        const col1X = marginX + colW * 0.5;
-        const col2X = marginX + colW * 1.5;
-        const col3X = marginX + colW * 2.5;
-        const stampBoxWidth = colW - 4;
+        // FORMAT 2 PENANDATANGAN (Kepala Laboratorium & Pemohon Bahan; Paraf Laboran di QR kiri bawah)
+        const leftColX = marginX + contentWidth * 0.25;
+        const rightColX = marginX + contentWidth * 0.75;
+        const stampBoxWidth = contentWidth * 0.42;
 
         doc.setFont('times', 'normal');
         doc.setFontSize(10.5);
-        doc.text('Menyetujui,', col1X, y, { align: 'center' });
-        doc.text('Mengetahui / Verifikasi,', col2X, y, { align: 'center' });
-        doc.text(`Tasikmalaya, ${tanggalCetak}`, col3X, y, { align: 'center' });
+        doc.text('Menyetujui,', leftColX, y, { align: 'center' });
+        doc.text(`Tasikmalaya, ${tanggalCetak}`, rightColX, y, { align: 'center' });
 
         y += 4.8;
-        const jabatanLines = doc.splitTextToSize(labelJabatanTtd, colW - 4);
-        doc.text(jabatanLines, col1X, y, { align: 'center' });
-        doc.text('Laboran Pengelola', col2X, y, { align: 'center' });
-        doc.text('Pemohon Bahan', col3X, y, { align: 'center' });
+        const jabatanLines = doc.splitTextToSize(labelJabatanTtd, stampBoxWidth);
+        doc.text(jabatanLines, leftColX, y, { align: 'center' });
+        doc.text('Pemohon Bahan', rightColX, y, { align: 'center' });
 
         const headerHeight = Math.max(1, jabatanLines.length) * 4.8;
         const stampTopY = y + headerHeight + 2.5;
         const stampAreaHeight = 20.5;
 
         drawGoogleESignStamp({
-          centerX: col1X,
+          centerX: leftColX,
           topY: stampTopY,
           boxWidth: stampBoxWidth,
           roleLabel: jabatanPenyetuju,
@@ -2160,18 +2267,7 @@ export function createDocGeneratorMixin() {
         });
 
         drawGoogleESignStamp({
-          centerX: col2X,
-          topY: stampTopY,
-          boxWidth: stampBoxWidth,
-          roleLabel: 'Laboran Pengelola',
-          signerName: verifierName,
-          signerEmail: verifierEmail,
-          signedAt: usage.verified_at || usage.approved_at || usage.created_at,
-          isSigned: isLaboranSigned,
-        });
-
-        drawGoogleESignStamp({
-          centerX: col3X,
+          centerX: rightColX,
           topY: stampTopY,
           boxWidth: stampBoxWidth,
           roleLabel: 'Pemohon Bahan',
@@ -2184,16 +2280,25 @@ export function createDocGeneratorMixin() {
         const nameY = stampTopY + stampAreaHeight + 3.2;
         doc.setFont('times', 'bold');
         doc.setFontSize(10);
-        doc.text(`( ${approverName} )`, col1X, nameY, { align: 'center' });
-        doc.text(`( ${verifierName} )`, col2X, nameY, { align: 'center' });
-        doc.text(`( ${namaPemohon} )`, col3X, nameY, { align: 'center' });
+        doc.text(`( ${approverName} )`, leftColX, nameY, { align: 'center' });
+        doc.text(`( ${namaPemohon} )`, rightColX, nameY, { align: 'center' });
 
         doc.setFont('times', 'italic');
         doc.setFontSize(8.5);
-        doc.text('Ditandatangani Elektronik (Google Auth)', col1X, nameY + 4.2, { align: 'center' });
-        doc.text('Diverifikasi Elektronik (Google Auth)', col2X, nameY + 4.2, { align: 'center' });
-        doc.text('Diverifikasi Elektronik (Google Auth)', col3X, nameY + 4.2, { align: 'center' });
+        doc.text(isKalabSigned ? 'Ditandatangani Elektronik (Google Auth)' : 'Menunggu Persetujuan', leftColX, nameY + 4.2, { align: 'center' });
+        doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       }
+
+      this.drawLaboranParafFooter({
+        doc,
+        marginX,
+        docId: usage.usage_id || 'SILARAS',
+        verifierName: verifierName,
+        verifiedAt: usage.verified_at || usage.approved_at || usage.created_at,
+        isVerified: isLaboranSigned,
+        buildQrDataUrl,
+        computeDocDigest,
+      });
 
       const pdfBlob = doc.output('blob');
       const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
