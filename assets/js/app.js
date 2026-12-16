@@ -407,7 +407,6 @@ Alpine.data('silarasApp', () => ({
             if (Array.isArray(res.master_items) && JSON.stringify(this.masterItemsList) !== JSON.stringify(res.master_items)) {
               this.masterItemsList = res.master_items;
             }
-            }
             if (res.role_permissions) {
               this.initPermissionMatrix(res.role_permissions);
             }
