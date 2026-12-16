@@ -429,7 +429,7 @@ export function createInventoryModule() {
 				max_split_qty: 1,
 				damage_notes: '',
 				qty_available: '',
-				qty_unit: 'Botol',
+				qty_unit: '',
 				stock_qty: '',
 				stock_unit: '',
 				batch_lot: '',
