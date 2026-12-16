@@ -189,8 +189,8 @@ export function createWarehouseModule() {
       const enriched = (this.warehouseData?.stock || []).map(st => {
         const itemId = String(st.item_id || '').trim();
         const key = `${itemId}::${String(st.batch_lot || '').trim()}`;
-        const isChem = st.category === 'Bahan Kimia';
-        const unitLabel = isChem ? (st.qty_unit || 'Botol') : (st.unit || 'Unit');
+        const hasDualUnit = ['Bahan', 'Bahan Kimia'].includes(st.category);
+        const unitLabel = hasDualUnit ? (st.qty_unit || st.unit || 'Kemasan') : (st.unit || 'Unit');
 
         const fallbackAcqDate = /^\d{4}$/.test(String(st.acquisition_year || '').trim())
           ? `${String(st.acquisition_year).trim()}-01-01`
@@ -486,14 +486,14 @@ export function createWarehouseModule() {
     async submitWhEditModal() {
       try {
         const d = { ...this.whEditModal.data };
-        if (d.category === 'Bahan Kimia') {
-          d.qty_unit = String(d.qty_unit || 'Botol').trim();
-          d.stock_unit = String(d.stock_unit || d.unit || 'mL').trim();
-          d.unit = d.stock_unit;
+        if (['Bahan', 'Bahan Kimia'].includes(d.category)) {
+          d.qty_unit = String(d.qty_unit || '').trim();
+          d.stock_unit = String(d.stock_unit || d.unit || '').trim();
+          d.unit = d.stock_unit || d.unit;
         }
         const res = await this.runGas('apiUpdateWarehouseStockItem', this.session.token, d);
         this.recordInputHistory(d.maker_type_spec, d.unit);
-        if (d.category === 'Bahan Kimia') {
+        if (['Bahan', 'Bahan Kimia'].includes(d.category) && d.qty_unit) {
           this.recordInputHistory('', d.qty_unit);
         }
         this.whEditModal.open = false;
@@ -581,14 +581,14 @@ export function createWarehouseModule() {
     async submitWarehouseIn() {
           try {
             const d = { ...this.whInForm };
-            if (d.category === 'Bahan Kimia') {
-              d.qty_unit = String(d.qty_unit || 'Botol').trim();
-              d.stock_unit = String(d.stock_unit || d.unit || 'mL').trim();
-              d.unit = d.stock_unit;
+            if (['Bahan', 'Bahan Kimia'].includes(d.category)) {
+              d.qty_unit = String(d.qty_unit || '').trim();
+              d.stock_unit = String(d.stock_unit || d.unit || '').trim();
+              d.unit = d.stock_unit || d.unit;
             }
             const res = await this.runGas('apiWarehouseStockIn', this.session.token, d);
             this.recordInputHistory(d.maker_type_spec, d.unit);
-            if (d.category === 'Bahan Kimia') {
+            if (['Bahan', 'Bahan Kimia'].includes(d.category) && d.qty_unit) {
               this.recordInputHistory('', d.qty_unit);
             }
             this.showToast(res.message);
