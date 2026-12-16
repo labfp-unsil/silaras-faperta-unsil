@@ -567,8 +567,8 @@ export function createWarehouseModule() {
           this.whInForm.item_name = s.item_name || '';
           this.whInForm.maker_type_spec = s.maker_type_spec || '';
           this.whInForm.unit = s.unit || '';
-          this.whInForm.qty_unit = s.qty_unit || 'Botol';
-          this.whInForm.stock_unit = s.stock_unit || s.unit || 'mL';
+          this.whInForm.qty_unit = s.qty_unit || '';
+          this.whInForm.stock_unit = s.stock_unit || '';
           this.whInForm.cas_number = s.cas_number || '';
           this.whInForm.grade = s.grade || s.model || '';
           this.whInForm.ghs_symbol = s.ghs_symbol || s.hazard_class || '';
@@ -576,7 +576,65 @@ export function createWarehouseModule() {
           if (s.bmn_category) this.whInForm.bmn_category = s.bmn_category;
           this.whInForm.photo_url = s.photo_url || '';
           this.whInSuggestions = [];
+          this.autoCalcWhInStock();
         },
+
+    autoCalcWhInStock() {
+      if (!['Bahan', 'Bahan Kimia'].includes(this.whInForm.category)) return;
+      const name = String(this.whInForm.item_name || '').trim();
+      if (!name) return;
+
+      // Cari pola angka + satuan (abaikan angka persen seperti 70% / 96%)
+      const regex = /(\d+(?:[.,]\d+)?)\s*(liter|ltr|l|ml|mililiter|kg|kilogram|gram|gr|g|mg|miligram|pcs|buah|lembar|batang|butir|biji)\b/gi;
+      const matches = [...name.matchAll(regex)];
+      if (matches.length === 0) return;
+
+      const last = matches[matches.length - 1];
+      const packSize = parseFloat(last[1].replace(',', '.'));
+      const rawUnit = last[2].toLowerCase();
+      if (!Number.isFinite(packSize) || packSize <= 0) return;
+
+      // Peta dimensi & faktor konversi ke satuan dasar (mL untuk volume, gram untuk massa)
+      const unitMap = {
+        liter: { dim: 'vol', factor: 1000, small: 'mL' },
+        ltr: { dim: 'vol', factor: 1000, small: 'mL' },
+        l: { dim: 'vol', factor: 1000, small: 'mL' },
+        ml: { dim: 'vol', factor: 1, small: 'mL' },
+        mililiter: { dim: 'vol', factor: 1, small: 'mL' },
+        kg: { dim: 'mass', factor: 1000, small: 'gram' },
+        kilogram: { dim: 'mass', factor: 1000, small: 'gram' },
+        gram: { dim: 'mass', factor: 1, small: 'gram' },
+        gr: { dim: 'mass', factor: 1, small: 'gram' },
+        g: { dim: 'mass', factor: 1, small: 'gram' },
+        mg: { dim: 'mass', factor: 0.001, small: 'mg' },
+        miligram: { dim: 'mass', factor: 0.001, small: 'mg' },
+        pcs: { dim: 'count', factor: 1, small: 'pcs' },
+        buah: { dim: 'count', factor: 1, small: 'buah' },
+        lembar: { dim: 'count', factor: 1, small: 'lembar' },
+        batang: { dim: 'count', factor: 1, small: 'batang' },
+        butir: { dim: 'count', factor: 1, small: 'butir' },
+        biji: { dim: 'count', factor: 1, small: 'biji' }
+      };
+
+      const src = unitMap[rawUnit];
+      if (!src) return;
+
+      // Jika satuan stok masih kosong, sarankan otomatis satuan terkecil (liter -> mL, kg -> gram)
+      if (!String(this.whInForm.stock_unit || '').trim()) {
+        this.whInForm.stock_unit = src.small;
+        this.whInForm.unit = src.small;
+      }
+
+      const qty = Number(this.whInForm.qty);
+      if (!Number.isFinite(qty) || qty <= 0) return;
+
+      const targetKey = String(this.whInForm.stock_unit || '').trim().toLowerCase();
+      const dst = unitMap[targetKey];
+      if (!dst || dst.dim !== src.dim) return;
+
+      const result = qty * packSize * (src.factor / dst.factor);
+      this.whInForm.stock_qty = Math.round(result * 10000) / 10000;
+    },
 
     async submitWarehouseIn() {
           try {
