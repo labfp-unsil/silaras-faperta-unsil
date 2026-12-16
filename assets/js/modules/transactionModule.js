@@ -550,14 +550,24 @@ export function createTransactionModule() {
               if (category === 'Alat') {
                 const targetDate = target === 'prac_eq'
                   ? String(this.practicumForm?.booking_date || '').trim()
-                  : target === 'loan'
-                    ? String(this.loanForm?.loan_date || '').trim()
-                    : '';
+                  : target === 'booking_eq'
+                    ? String(this.bookingForm?.booking_date || '').trim()
+                    : target === 'loan'
+                      ? String(this.loanForm?.loan_date || '').trim()
+                      : '';
                 const targetDue = target === 'loan'
                   ? String(this.loanForm?.due_date || targetDate).trim()
                   : targetDate;
-                const reqStart = target === 'prac_eq' ? String(this.practicumForm?.start_time || '').trim() : '';
-                const reqEnd = target === 'prac_eq' ? String(this.practicumForm?.end_time || '').trim() : '';
+                const reqStart = target === 'prac_eq'
+                  ? String(this.practicumForm?.start_time || '').trim()
+                  : target === 'booking_eq'
+                    ? String(this.bookingForm?.start_time || '').trim()
+                    : '';
+                const reqEnd = target === 'prac_eq'
+                  ? String(this.practicumForm?.end_time || '').trim()
+                  : target === 'booking_eq'
+                    ? String(this.bookingForm?.end_time || '').trim()
+                    : '';
 
                 const overlapBookingIds = new Set(
                   (this.dashData?.bookings || [])
@@ -575,7 +585,7 @@ export function createTransactionModule() {
                     const lEnd = String(ln.due_date || lStart);
                     if (!(lStart <= targetDue && lEnd >= targetDate)) continue;
                     const linkedId = String(ln.linked_booking_id || '').trim();
-                    if (linkedId && target === 'prac_eq' && !overlapBookingIds.has(linkedId)) continue;
+                    if (linkedId && (target === 'prac_eq' || target === 'booking_eq') && !overlapBookingIds.has(linkedId)) continue;
                   }
                   for (const li of (ln.items || [])) {
                     const q = Number(li.qty_requested || 0);
