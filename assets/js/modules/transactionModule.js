@@ -455,13 +455,19 @@ export function createTransactionModule() {
           return this.hasRole('Kepala Laboratorium') || this.isSuperAdmin();
         },
 
+    isApplicantLecturer() {
+      const activeRole = String(this.session?.active_role || '').trim().toLowerCase();
+      if (['dosen / pj', 'dosen/pj', 'dosen', 'pj'].includes(activeRole)) return true;
+      const roles = Array.isArray(this.session?.roles) ? this.session.roles : [];
+      return roles.some((r) => ['dosen / pj', 'dosen/pj', 'dosen', 'pj'].includes(String(r).trim().toLowerCase()));
+    },
+
     canSignSupervisor(item) {
-          if (this.isSuperAdmin()) return true;
-          const currentName = String(this.session?.full_name || '').trim().toLowerCase();
-          const supervisorName = String(item?.supervisor_name || item?.pic_name || '').trim().toLowerCase();
-          const isMatchedSupervisor = Boolean(currentName && supervisorName && supervisorName.includes(currentName));
-          return this.hasRole('Dosen') || this.hasRole('Kepala Laboratorium') || isMatchedSupervisor;
-        },
+      const currentName = String(this.session?.full_name || '').trim().toLowerCase();
+      const supervisorName = String(item?.supervisor_name || item?.pic_name || '').trim().toLowerCase();
+      const isMatchedSupervisor = Boolean(currentName && supervisorName && supervisorName.includes(currentName));
+      return this.hasRole('Dosen') || this.hasRole('Kepala Laboratorium') || isMatchedSupervisor;
+    },
 
     async openCatalogPickerModal(category, labId, target) {
           if (!labId) {
@@ -909,7 +915,12 @@ export function createTransactionModule() {
             return;
           }
           try {
-            const res = await this.runGas('apiCreateEquipmentLoan', this.session.token, this.loanForm);
+            const loanPayload = {
+              ...this.loanForm,
+              supervisor_name: this.isApplicantLecturer() ? '' : this.loanForm.supervisor_name,
+              supervisor_is_manual: this.isApplicantLecturer() ? false : this.loanForm.supervisor_is_manual
+            };
+            const res = await this.runGas('apiCreateEquipmentLoan', this.session.token, loanPayload);
             const createdLoanId = res?.loan_id || res?.loan?.loan_id;
             if (createdLoanId && typeof this.generateEquipmentLoanDoc === 'function') {
               try {
@@ -1007,6 +1018,7 @@ export function createTransactionModule() {
       try {
         const res = await this.runGas('apiCreateRoomBooking', this.session.token, {
           ...this.bookingForm,
+          supervisor_name: this.isApplicantLecturer() ? '' : this.bookingForm.supervisor_name,
           unified_practicum: false
         });
         const createdBookingId = res?.booking_id || res?.booking?.booking_id;
@@ -1092,6 +1104,7 @@ export function createTransactionModule() {
       try {
         const res = await this.runGas('apiCreateLandRental', this.session.token, {
           ...this.landRentalForm,
+          supervisor_name: this.isApplicantLecturer() ? '' : this.landRentalForm.supervisor_name,
           land_id: String(landInfo.land_id || this.landRentalForm.land_id).trim(),
           land_type: landInfo.land_type || '',
           land_name: landInfo.land_name || '',
