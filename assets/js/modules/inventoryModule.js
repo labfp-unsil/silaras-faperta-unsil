@@ -503,7 +503,7 @@ export function createInventoryModule() {
             }
             const res = await this.runGas('apiSaveInventoryItem', this.session.token, cat, d);
             this.recordInputHistory(d.maker_type_spec, d.unit);
-            if (cat === 'Bahan Kimia') {
+            if (['Bahan', 'Bahan Kimia'].includes(cat) && d.qty_unit) {
               this.recordInputHistory('', d.qty_unit);
             }
             this.invFormModal.open = false;
