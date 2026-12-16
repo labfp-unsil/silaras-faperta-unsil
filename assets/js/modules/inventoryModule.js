@@ -301,6 +301,59 @@ export function createInventoryModule() {
           this.invDetailModal = { open: true, item: row };
         },
 
+	getInvItemHistory(item) {
+      if (!item) return [];
+      const itemId = String(item.item_id || '').trim().toLowerCase();
+      const itemName = String(item.item_name || '').trim().toLowerCase();
+      const isEquipment = this.currentInvCategory() === 'Alat' || String(item.category || '').trim().toLowerCase() === 'alat';
+
+      if (isEquipment) {
+        // Riwayat Peminjaman Peralatan (Siapa saja yang pakai)
+        const loans = Array.isArray(this.dashData?.loans) ? this.dashData.loans : [];
+        const rows = [];
+        loans.forEach((loan) => {
+          const items = Array.isArray(loan.items) ? loan.items : [];
+          items.forEach((it) => {
+            const matchId = itemId && String(it.item_id || '').trim().toLowerCase() === itemId;
+            const matchName = itemName && String(it.item_name || '').trim().toLowerCase() === itemName;
+            if (matchId || matchName) {
+              rows.push({
+                person: loan.borrower_name || '-',
+                id_num: loan.borrower_nim_nip || '-',
+                qty: `${it.qty_requested ?? it.qty ?? 0} ${it.unit || item.unit || ''}`.trim(),
+                date: `${loan.loan_date || '-'} s/d ${loan.due_date || '-'}`,
+                note: loan.purpose || '-',
+                status: loan.status || '-'
+              });
+            }
+          });
+        });
+        return rows;
+      }
+
+      // Riwayat Pengambilan Bahan / Bahan Kimia (Siapa saja yang mengambil)
+      const usages = Array.isArray(this.dashData?.usages) ? this.dashData.usages : [];
+      const rows = [];
+      usages.forEach((usage) => {
+        const items = Array.isArray(usage.items) ? usage.items : [];
+        items.forEach((it) => {
+          const matchId = itemId && String(it.item_id || '').trim().toLowerCase() === itemId;
+          const matchName = itemName && String(it.item_name || '').trim().toLowerCase() === itemName;
+          if (matchId || matchName) {
+            rows.push({
+              person: usage.requester_name || '-',
+              id_num: usage.requester_nim_nip || '-',
+              qty: `${it.qty_used ?? it.qty_requested ?? it.qty ?? 0} ${it.unit || item.stock_unit || item.unit || ''}`.trim(),
+              date: String(usage.usage_date || usage.created_at || '-').slice(0, 10),
+              note: usage.purpose || '-',
+              status: usage.status || '-'
+            });
+          }
+        });
+      });
+      return rows;
+    },
+
     async toggleEquipmentPublic(item, isPublic) {
           if (!item || !item.item_id) return;
           if (this.isWarehouseLocation(item)) {
