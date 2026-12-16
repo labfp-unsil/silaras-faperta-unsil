@@ -469,15 +469,21 @@ export function createDocGeneratorMixin() {
         );
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
-        // [TAMBAHAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa)
-        const applicantRoles = Array.isArray(fallbackUser?.roles)
-          ? fallbackUser.roles
-          : (typeof fallbackUser?.roles_json === 'string'
-              ? (() => { try { return JSON.parse(fallbackUser.roles_json); } catch (_) { return []; } })()
-              : []);
-        const isApplicantLecturer = applicantRoles.some(
-          (r) => String(r).trim().toLowerCase() === 'dosen / pj'
+        // [PERBAIKAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa) lebih fleksibel + fallback session
+        const activeApplicant = fallbackUser || (
+          this.session?.user?.email && String(this.session.user.email).toLowerCase() === String(emailPeminjam || '').toLowerCase()
+            ? this.session.user
+            : null
         );
+        const applicantRoles = Array.isArray(activeApplicant?.roles)
+          ? activeApplicant.roles
+          : (typeof activeApplicant?.roles_json === 'string'
+              ? (() => { try { return JSON.parse(activeApplicant.roles_json); } catch (_) { return []; } })()
+              : []);
+        const isApplicantLecturer = applicantRoles.some((r) => {
+          const roleNorm = String(r).trim().toLowerCase();
+          return roleNorm === 'dosen / pj' || roleNorm === 'dosen/pj' || roleNorm === 'dosen' || roleNorm === 'pj';
+        });
         const isApprovedSigned = ['approved', 'approved_kalab', 'borrowed', 'return_requested', 'returned_partial', 'returned'].includes(String(statusDisplay));
         const stampTopY = ttdTopY + headerTtdLines * 4.6 + 1.2;
         const nameY = stampTopY + stampAreaHeight + 3.2;
@@ -1022,15 +1028,21 @@ export function createDocGeneratorMixin() {
         doc.setFontSize(8.5);
         doc.text('Diverifikasi Elektronik (Google Auth)', rightColX, nameY + 4.2, { align: 'center' });
       } else {
-        // [TAMBAHAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa)
-        const applicantRoles = Array.isArray(fallbackUser?.roles)
-          ? fallbackUser.roles
-          : (typeof fallbackUser?.roles_json === 'string'
-              ? (() => { try { return JSON.parse(fallbackUser.roles_json); } catch (_) { return []; } })()
-              : []);
-        const isApplicantLecturer = applicantRoles.some(
-          (r) => String(r).trim().toLowerCase() === 'dosen / pj'
+        // [PERBAIKAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa) lebih fleksibel + fallback session
+        const activeApplicant = fallbackUser || (
+          this.session?.user?.email && String(this.session.user.email).toLowerCase() === String(emailPeminjam || '').toLowerCase()
+            ? this.session.user
+            : null
         );
+        const applicantRoles = Array.isArray(activeApplicant?.roles)
+          ? activeApplicant.roles
+          : (typeof activeApplicant?.roles_json === 'string'
+              ? (() => { try { return JSON.parse(activeApplicant.roles_json); } catch (_) { return []; } })()
+              : []);
+        const isApplicantLecturer = applicantRoles.some((r) => {
+          const roleNorm = String(r).trim().toLowerCase();
+          return roleNorm === 'dosen / pj' || roleNorm === 'dosen/pj' || roleNorm === 'dosen' || roleNorm === 'pj';
+        });
 
         const approverName = String(booking.approved_by || namaPejabatPenyetuju).trim();
         const approverUser = findUser(null, approverName);
@@ -1525,15 +1537,21 @@ export function createDocGeneratorMixin() {
         ? formatDateIndo(new Date().toISOString())
         : `${tglObj.getDate()} ${months[tglObj.getMonth()]} ${tglObj.getFullYear()}`;
 
-      // [TAMBAHAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa)
-      const applicantRoles = Array.isArray(fallbackUser?.roles)
-        ? fallbackUser.roles
-        : (typeof fallbackUser?.roles_json === 'string'
-            ? (() => { try { return JSON.parse(fallbackUser.roles_json); } catch (_) { return []; } })()
-            : []);
-      const isApplicantLecturer = applicantRoles.some(
-        (r) => String(r).trim().toLowerCase() === 'dosen / pj'
-      );
+      // [PERBAIKAN] Deteksi Role Pemohon (Dosen / PJ vs Mahasiswa) lebih fleksibel + fallback session
+        const activeApplicant = fallbackUser || (
+          this.session?.user?.email && String(this.session.user.email).toLowerCase() === String(emailPeminjam || '').toLowerCase()
+            ? this.session.user
+            : null
+        );
+        const applicantRoles = Array.isArray(activeApplicant?.roles)
+          ? activeApplicant.roles
+          : (typeof activeApplicant?.roles_json === 'string'
+              ? (() => { try { return JSON.parse(activeApplicant.roles_json); } catch (_) { return []; } })()
+              : []);
+        const isApplicantLecturer = applicantRoles.some((r) => {
+          const roleNorm = String(r).trim().toLowerCase();
+          return roleNorm === 'dosen / pj' || roleNorm === 'dosen/pj' || roleNorm === 'dosen' || roleNorm === 'pj';
+        });
 
       const kalabDisplay = String(rental.land_pic_name || rental.approved_by || '').trim();
       const kalabUser = findUser(rental.approved_by_id, kalabDisplay);
