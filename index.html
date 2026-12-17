@@ -4581,7 +4581,7 @@
           <label class="block font-bold mb-1">Lokasi Laboratorium *</label>
           <select x-model="invFormModal.data.location_id" required class="w-full px-3 py-2 border border-slate-300 rounded-xl">
             <option value="">-- Pilih Lokasi --</option>
-            <template x-for="l in session?.accessible_labs || []" :key="l.lab_id">
+            <template x-for="l in (session?.accessible_labs || []).filter(l => !isWarehouseLocation(l) || (invFormModal.is_edit && invFormModal.data.location_id === l.lab_id))" :key="l.lab_id">
               <option :value="l.lab_id" x-text="l.lab_name"></option>
             </template>
           </select>
