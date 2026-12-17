@@ -4513,6 +4513,14 @@
                   class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">Edit Data</button>
           <button type="button" x-show="canDelete(activeMenu)" @click="deleteInventoryItem(invDetailModal.item)"
                   class="px-4 py-2 rounded-xl bg-red-600 text-white font-bold text-xs">Hapus</button>
+          <button
+            type="button"
+            x-show="session?.is_super_admin && currentInvCategory() === 'Alat' && Number(invDetailModal.item?.qty_borrowed || 0) > 0"
+            @click="clearBorrowedEquipment(invDetailModal.item)"
+            class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+          >
+            Clear Dipinjam (0)
+          </button>
         </div>
       </div>
     </div>
