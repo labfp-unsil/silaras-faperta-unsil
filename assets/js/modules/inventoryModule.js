@@ -549,6 +549,40 @@ export function createInventoryModule() {
           }
         },
 
+    async clearBorrowedEquipment(item) {
+      if (!this.session?.is_super_admin) {
+        this.showToast('Hanya Super Admin yang dapat mengnolkan jumlah alat dipinjam.', 'error');
+        return;
+      }
+      const borrowed = Number(item?.qty_borrowed || 0);
+      if (borrowed <= 0) {
+        this.showToast('Jumlah alat dipinjam sudah 0.', 'error');
+        return;
+      }
+      const ok = await this.askConfirm(
+        `Yakin ingin mengnolkan ${borrowed} unit "${item.item_name}" yang tercatat dipinjam? Unit akan dikembalikan ke stok tersedia.`,
+        'Clear Alat Dipinjam (Super Admin)'
+      );
+      if (!ok) return;
+      try {
+        const res = await this.runGas('apiSaveInventoryItem', this.session.token, 'Alat', {
+          eq_inv_id: item.eq_inv_id,
+          location_id: item.location_id,
+          reset_borrowed: true
+        });
+        this.showToast(res.message || 'Jumlah alat dipinjam berhasil dinolkan.');
+        if (this.invDetailModal?.open && res.record) {
+          this.invDetailModal.item = { ...this.invDetailModal.item, ...res.record };
+        }
+        await this.loadInventory();
+        if (typeof this.loadWorkspaceBundle === 'function') {
+          await this.loadWorkspaceBundle(true);
+        }
+      } catch (e) {
+        this.showToast(e.message, 'error');
+      }
+    },
+
     quickRequestFromDetail(item) {
           if (!item) return;
           if (this.currentInvCategory() === 'Alat') {
