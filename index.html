@@ -1791,7 +1791,7 @@
             </div>
 
             <div x-show="whViewMode === 'grid'" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <template x-for="st in sortedWarehouseStock()" :key="st.inv_id">
+              <template x-for="st in paginateTable('gudang_stock', sortedWarehouseStock())" :key="st.inv_id">
                 <div @click="openWhDetailModal(st)" class="border border-slate-200 hover:border-emerald-600 rounded-xl p-3 space-y-2 cursor-pointer transition hover:shadow-md bg-white">
                   <div class="h-36 bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center relative">
                     <img x-show="st.photo_url" :src="normalizeDriveImgUrl(st.photo_url)" class="w-full h-full object-cover" />
@@ -1833,7 +1833,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y">
-                  <template x-for="st in sortedWarehouseStock()" :key="st.inv_id">
+                  <template x-for="st in paginateTable('gudang_stock', sortedWarehouseStock())" :key="st.inv_id">
                     <tr @click="openWhDetailModal(st)" class="hover:bg-emerald-50/40 cursor-pointer">
                       <td class="px-3 py-2">
                         <img x-show="st.photo_url" :src="normalizeDriveImgUrl(st.photo_url)" class="w-10 h-10 rounded-lg object-cover border" />
@@ -1864,6 +1864,62 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- KONTROL PAGINATION DAFTAR STOK GUDANG (20 / 60 / 100 ITEM, PREV, NOMOR HALAMAN, NEXT) -->
+            <div x-show="sortedWarehouseStock().length > 0"
+                 class="mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span>Tampilkan</span>
+                <select :value="getTablePagState('gudang_stock').perPage"
+                        @change="setTablePerPage('gudang_stock', $event.target.value)"
+                        class="px-2.5 py-1.5 border border-slate-300 rounded-xl bg-white font-semibold text-slate-700 focus:outline-none focus:border-emerald-700">
+                  <option value="20">20 item</option>
+                  <option value="60">60 item</option>
+                  <option value="100">100 item</option>
+                </select>
+                <span>
+                  | Menampilkan
+                  <strong class="text-slate-800" x-text="((getTablePagState('gudang_stock').page - 1) * getTablePagState('gudang_stock').perPage) + 1"></strong>
+                  &ndash;
+                  <strong class="text-slate-800" x-text="Math.min(getTablePagState('gudang_stock').page * getTablePagState('gudang_stock').perPage, sortedWarehouseStock().length)"></strong>
+                  dari
+                  <strong class="text-slate-800" x-text="sortedWarehouseStock().length"></strong>
+                  data
+                </span>
+              </div>
+
+              <div x-show="getTableTotalPages('gudang_stock', sortedWarehouseStock().length) > 1"
+                   class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button"
+                        @click="goToTablePage('gudang_stock', getTablePagState('gudang_stock').page - 1, sortedWarehouseStock().length)"
+                        :disabled="getTablePagState('gudang_stock').page <= 1"
+                        class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 text-slate-700">
+                  <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+                </button>
+
+                <template x-for="(p, idx) in getTablePageNumbers('gudang_stock', sortedWarehouseStock().length)" :key="'pg-wh-stock-' + idx">
+                  <div>
+                    <span x-show="p === '...'" class="px-2 py-1 text-xs font-bold text-slate-400">...</span>
+                    <button type="button"
+                            x-show="p !== '...'"
+                            @click="goToTablePage('gudang_stock', p, sortedWarehouseStock().length)"
+                            :class="getTablePagState('gudang_stock').page === p
+                              ? 'bg-silaras-dark text-white border-emerald-950 font-bold shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:border-emerald-600 font-semibold'"
+                            class="min-w-[32px] px-2.5 py-1.5 rounded-xl border text-xs transition"
+                            x-text="p">
+                    </button>
+                  </div>
+                </template>
+
+                <button type="button"
+                        @click="goToTablePage('gudang_stock', getTablePagState('gudang_stock').page + 1, sortedWarehouseStock().length)"
+                        :disabled="getTablePagState('gudang_stock').page >= getTableTotalPages('gudang_stock', sortedWarehouseStock().length)"
+                        class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 text-slate-700">
+                  Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                </button>
+              </div>
             </div>
           </div>
 
