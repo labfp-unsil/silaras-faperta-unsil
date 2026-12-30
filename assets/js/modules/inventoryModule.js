@@ -33,10 +33,12 @@ export function createInventoryModule() {
 
     damagedDetailModal: { open: false, item: null, nextCondition: 'Baik', processQty: 1, notes: '' },
 
-    // Riwayat isian Maker/Type/Spek & Satuan
-        savedMakerHistory: [],
-
+    // Riwayat isian Maker/Type/Spek, Satuan, Mata Kuliah, Grade & GHS
+    savedMakerHistory: [],
     savedUnitHistory: [],
+    savedCourseHistory: [],
+    savedGradeHistory: [],
+    savedGhsHistory: [],
 
     masterFormModal: { open: false, is_edit: false, data: {} },
 
@@ -52,22 +54,30 @@ export function createInventoryModule() {
           try {
             const makers = JSON.parse(localStorage.getItem('SILARAS_MAKER_HISTORY') || '[]');
             const units = JSON.parse(localStorage.getItem('SILARAS_UNIT_HISTORY') || '[]');
+            const courses = JSON.parse(localStorage.getItem('SILARAS_COURSE_HISTORY') || '[]');
+            const grades = JSON.parse(localStorage.getItem('SILARAS_GRADE_HISTORY') || '[]');
+            const ghsList = JSON.parse(localStorage.getItem('SILARAS_GHS_HISTORY') || '[]');
             if (Array.isArray(makers)) this.savedMakerHistory = makers;
             if (Array.isArray(units)) this.savedUnitHistory = units;
+            if (Array.isArray(courses)) this.savedCourseHistory = courses;
+            if (Array.isArray(grades)) this.savedGradeHistory = grades;
+            if (Array.isArray(ghsList)) this.savedGhsHistory = ghsList;
           } catch (e) {}
         },
 
-    recordInputHistory(maker, unit) {
-          const cleanMaker = String(maker || '').trim();
-          const cleanUnit = String(unit || '').trim();
-          if (cleanMaker && !this.savedMakerHistory.some(x => x.toLowerCase() === cleanMaker.toLowerCase())) {
-            this.savedMakerHistory.push(cleanMaker);
-            localStorage.setItem('SILARAS_MAKER_HISTORY', JSON.stringify(this.savedMakerHistory));
-          }
-          if (cleanUnit && !this.savedUnitHistory.some(x => x.toLowerCase() === cleanUnit.toLowerCase())) {
-            this.savedUnitHistory.push(cleanUnit);
-            localStorage.setItem('SILARAS_UNIT_HISTORY', JSON.stringify(this.savedUnitHistory));
-          }
+    recordInputHistory(maker, unit, course = '', grade = '', ghs = '') {
+          const saveUnique = (val, arr, storageKey) => {
+            const clean = String(val || '').trim();
+            if (clean && clean !== '-' && !arr.some(x => x.toLowerCase() === clean.toLowerCase())) {
+              arr.push(clean);
+              localStorage.setItem(storageKey, JSON.stringify(arr));
+            }
+          };
+          saveUnique(maker, this.savedMakerHistory, 'SILARAS_MAKER_HISTORY');
+          saveUnique(unit, this.savedUnitHistory, 'SILARAS_UNIT_HISTORY');
+          saveUnique(course, this.savedCourseHistory, 'SILARAS_COURSE_HISTORY');
+          saveUnique(grade, this.savedGradeHistory, 'SILARAS_GRADE_HISTORY');
+          saveUnique(ghs, this.savedGhsHistory, 'SILARAS_GHS_HISTORY');
         },
 
     getMakerHistoryOptions() {
@@ -89,9 +99,18 @@ export function createInventoryModule() {
           return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
         },
 
+    getCourseHistoryOptions() {
+          const set = new Set(this.savedCourseHistory || []);
+          (this.warehouseData?.courses || []).forEach(c => {
+            const v = String(c || '').trim();
+            if (v && v !== '-') set.add(v);
+          });
+          return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+        },
+
     getGradeHistoryOptions() {
           const defaults = ['PA (Pro Analis)', 'Teknis', 'HPLC Grade', 'GC Grade', 'Food Grade', 'Pharmaceutical Grade'];
-          const set = new Set(defaults);
+          const set = new Set([...defaults, ...(this.savedGradeHistory || [])]);
           (this.masterItemsList || []).forEach(m => {
             const g = String(m.grade || '').trim();
             const mod = String(m.model || '').trim();
@@ -114,7 +133,7 @@ export function createInventoryModule() {
             'Explosive (Mudah Meledak)',
             'Non-Hazardous (Aman)'
           ];
-          const set = new Set(defaults);
+          const set = new Set([...defaults, ...(this.savedGhsHistory || [])]);
           (this.masterItemsList || []).forEach(m => {
             const ghs = String(m.ghs_symbol || '').trim();
             const haz = String(m.hazard_class || '').trim();
@@ -502,7 +521,7 @@ export function createInventoryModule() {
               }
             }
             const res = await this.runGas('apiSaveInventoryItem', this.session.token, cat, d);
-            this.recordInputHistory(d.maker_type_spec, d.unit);
+            this.recordInputHistory(d.maker_type_spec, d.unit, d.course_name, d.grade, d.ghs_symbol);
             if (['Bahan', 'Bahan Kimia'].includes(cat) && d.qty_unit) {
               this.recordInputHistory('', d.qty_unit);
             }
@@ -691,7 +710,7 @@ export function createInventoryModule() {
           try {
             const d = this.masterFormModal.data;
             const res = await this.runGas('apiSaveMasterItem', this.session.token, d);
-            this.recordInputHistory(d.maker_type_spec, d.unit);
+            this.recordInputHistory(d.maker_type_spec, d.unit, d.course_name, d.grade, d.ghs_symbol);
             if (d.category === 'Bahan Kimia') {
               this.recordInputHistory('', d.qty_unit);
             }
