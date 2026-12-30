@@ -2174,7 +2174,7 @@
                          placeholder="Contoh: Fisiologi Tumbuhan / Ilmu Tanah (opsional)..."
                          class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
                   <datalist id="whCourseSuggestionsList">
-                    <template x-for="c in (warehouseData?.courses || [])" :key="c">
+                    <template x-for="c in getCourseHistoryOptions()" :key="c">
                       <option :value="c"></option>
                     </template>
                   </datalist>
@@ -4324,11 +4324,11 @@
           </div>
           <div>
             <label class="block font-bold mb-1">Grade / Model</label>
-            <input type="text" x-model="whEditModal.data.grade" class="w-full px-3 py-2 border rounded-xl" />
+            <input type="text" list="gradeHistoryList" x-model="whEditModal.data.grade" class="w-full px-3 py-2 border rounded-xl" />
           </div>
           <div>
             <label class="block font-bold mb-1">Simbol GHS / Class</label>
-            <input type="text" x-model="whEditModal.data.ghs_symbol" class="w-full px-3 py-2 border rounded-xl" />
+            <input type="text" list="ghsHistoryList" x-model="whEditModal.data.ghs_symbol" class="w-full px-3 py-2 border rounded-xl" />
           </div>
         </div>
         <div x-show="['Bahan', 'Bahan Kimia'].includes(whEditModal.data.category)" class="grid grid-cols-2 gap-3 p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
@@ -4426,11 +4426,11 @@
           </div>
           <div>
             <label class="block font-bold mb-1">Grade / Model</label>
-            <input type="text" x-model="masterFormModal.data.grade" class="w-full px-3 py-2 border rounded-xl" />
+            <input type="text" list="gradeHistoryList" x-model="masterFormModal.data.grade" class="w-full px-3 py-2 border rounded-xl" />
           </div>
           <div>
             <label class="block font-bold mb-1">GHS / Class</label>
-            <input type="text" x-model="masterFormModal.data.ghs_symbol" class="w-full px-3 py-2 border rounded-xl" />
+            <input type="text" list="ghsHistoryList" x-model="masterFormModal.data.ghs_symbol" class="w-full px-3 py-2 border rounded-xl" />
           </div>
         </div>
         <div x-show="masterFormModal.data.category === 'Alat'">
