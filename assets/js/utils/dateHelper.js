@@ -111,6 +111,48 @@ export function createDateHelperMixin() {
           const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
           const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
           return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+        },
+
+    getExpiryPart(val, part) {
+          if (!val) return '';
+          const parts = String(val).trim().slice(0, 10).split('-');
+          if (part === 'yyyy') return parts[0] || '';
+          if (part === 'mm') return parts[1] || '';
+          if (part === 'dd') return parts[2] || '';
+          return '';
+        },
+
+    updateExpiryPart(targetObj, field, part, rawVal, nextEl = null) {
+          if (!targetObj) return;
+          const maxLen = part === 'yyyy' ? 4 : 2;
+          let digits = String(rawVal || '').replace(/\D/g, '').slice(0, maxLen);
+          if (part === 'dd' && digits.length === 2 && Number(digits) > 31) digits = '31';
+          if (part === 'mm' && digits.length === 2 && Number(digits) > 12) digits = '12';
+
+          const cur = String(targetObj[field] || '').trim().slice(0, 10).split('-');
+          let y = cur[0] || '';
+          let m = cur[1] || '';
+          let d = cur[2] || '';
+          if (part === 'yyyy') y = digits;
+          if (part === 'mm') m = digits;
+          if (part === 'dd') d = digits;
+
+          targetObj[field] = (!y && !m && !d) ? '' : `${y}-${m}-${d}`;
+          if (nextEl && digits.length === maxLen) {
+            nextEl.focus();
+            nextEl.select();
+          }
+        },
+
+    formatExpiryIndo(val) {
+          if (!val) return '';
+          const [y = '', m = '', d = ''] = String(val).trim().slice(0, 10).split('-');
+          const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+          const mIdx = Number(m) - 1;
+          const monthName = (m && mIdx >= 0 && mIdx < 12) ? months[mIdx] : '';
+          if (!d && !monthName && !y) return '';
+          const dayNum = d ? Number(d) : '';
+          return [dayNum, monthName, y].filter(Boolean).join(' ');
         }
   };
 }
