@@ -5124,9 +5124,16 @@
                 <span x-show="(catalogPickerModal.category === 'ALL' && c.category) || c.item_id"
                       class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800"
                       x-text="(catalogPickerModal.category === 'ALL' && c.category ? c.category + ' • ' : '') + (c.item_id || '')"></span>
+                <span x-show="c._isPriorityOut"
+                      class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 ml-1">
+                  Prioritas Keluar
+                </span>
                 <p class="font-bold text-xs text-slate-900 leading-snug break-words mt-0.5" x-text="c.item_name"></p>
                 <p x-show="c.maker_type_spec && c.maker_type_spec !== '-'" class="text-[10px] text-slate-500 leading-snug break-words" x-text="c.maker_type_spec"></p>
-                <p x-show="c.expiry_date" class="text-[10px] text-amber-800 font-semibold">Exp: <span x-text="c.expiry_date"></span></p>
+                <p x-show="c.expiry_date" class="text-[10px] text-amber-800 font-semibold">Exp: <span x-text="formatExpiryIndo(c.expiry_date) || c.expiry_date"></span></p>
+                <p x-show="c.entry_date" class="text-[10px] text-slate-500">
+                  Masuk: <span x-text="formatExpiryIndo(c.entry_date) || c.entry_date"></span>
+                </p>
                 <p x-show="!c.is_fresh_po" class="text-[11px] mt-0.5" :class="getRemainingPickerQty(c) <= 0 ? 'text-red-600 font-bold' : 'text-emerald-700'">
                   Tersedia: <b x-text="getRemainingPickerQty(c) + ' ' + (c.picker_unit || c.unit)"></b>
                   <span x-show="getRemainingPickerQty(c) <= 0">(Stok Habis)</span>
