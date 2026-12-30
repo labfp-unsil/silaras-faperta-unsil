@@ -690,7 +690,41 @@ export function createTransactionModule() {
               (i.maker_type_spec || '').toLowerCase().includes(q);
             return matchCat && matchSearch;
           });
-          return this.sortByItemName(list, 'asc');
+
+          const toDateVal = (v) => {
+            if (!v) return '9999-12-31';
+            const s = String(v).trim().slice(0, 10);
+            return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '9999-12-31';
+          };
+
+          const sorted = [...list].sort((a, b) => {
+            const nameCmp = String(a.item_name || '').localeCompare(String(b.item_name || ''), 'id', { sensitivity: 'base' });
+            if (nameCmp !== 0) return nameCmp;
+
+            // 1. FEFO: Kedaluwarsa paling dekat didahulukan
+            const expCmp = toDateVal(a.expiry_date).localeCompare(toDateVal(b.expiry_date));
+            if (expCmp !== 0) return expCmp;
+
+            // 2. FIFO: Tanggal masuk gudang paling lama didahulukan
+            const entryA = toDateVal(a.entry_date || a.updated_at);
+            const entryB = toDateVal(b.entry_date || b.updated_at);
+            return entryA.localeCompare(entryB);
+          });
+
+          // Tandai batch pertama sebagai Prioritas Keluar jika ada >1 stok untuk nama barang yang sama
+          const nameCounts = {};
+          for (const it of sorted) {
+            const k = String(it.item_name || '').trim().toLowerCase();
+            nameCounts[k] = (nameCounts[k] || 0) + 1;
+          }
+          const seen = new Set();
+          for (const it of sorted) {
+            const k = String(it.item_name || '').trim().toLowerCase();
+            it._isPriorityOut = nameCounts[k] > 1 && !seen.has(k);
+            seen.add(k);
+          }
+
+          return sorted;
         },
 
     confirmPickItem(c, ev) {
