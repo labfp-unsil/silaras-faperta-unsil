@@ -440,8 +440,13 @@ export function createWarehouseModule() {
 
       const resolvedTrxDate = item.entry_date || matchedInLog?.trx_date || new Date().toISOString().slice(0, 10);
 
+      const initQty = Number(item.qty_available || 0);
+      const initStock = Number(item.stock_qty ?? item.qty_available ?? 0);
+      const stockPerUnit = initQty > 0 ? (initStock / initQty) : 0;
+
       this.whEditModal = {
         open: true,
+        stockPerUnit,
         data: {
           inv_id: item.inv_id,
           eq_inv_id: cat === 'Alat' ? item.inv_id : '',
@@ -459,14 +464,30 @@ export function createWarehouseModule() {
           cas_number: item.cas_number || '',
           grade: item.grade || '',
           ghs_symbol: item.ghs_symbol || '',
-          qty_available: Number(item.qty_available || 0),
+          qty_available: initQty,
           qty_unit: item.qty_unit || 'Botol',
-          stock_qty: Number(item.stock_qty ?? item.qty_available ?? 0),
+          stock_qty: initStock,
           stock_unit: item.stock_unit || item.unit || 'mL',
           photo_url: item.photo_url || '',
           photo_base64: ''
         }
       };
+    },
+
+    onWhEditQtyInput() {
+      const ratio = Number(this.whEditModal?.stockPerUnit || 0);
+      if (ratio > 0) {
+        const q = Number(this.whEditModal.data.qty_available || 0);
+        this.whEditModal.data.stock_qty = Number((q * ratio).toFixed(4));
+      }
+    },
+
+    onWhEditStockInput() {
+      const q = Number(this.whEditModal?.data?.qty_available || 0);
+      const s = Number(this.whEditModal?.data?.stock_qty || 0);
+      if (q > 0 && s >= 0) {
+        this.whEditModal.stockPerUnit = s / q;
+      }
     },
 
     getWhEditMergeCandidate() {
