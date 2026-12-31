@@ -1773,7 +1773,7 @@
                     <option :value="yr" x-text="yr"></option>
                   </template>
                 </select>
-                <input type="text" x-model="whStockSearch" placeholder="Cari nama / spek / ID..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
+                <input type="text" x-model="whStockSearch" placeholder="Cari nama / merk / ID..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
                 <select x-model="whSortOrder" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white font-medium text-slate-700">
                   <option value="asc">Urutkan: Nama A → Z (Asc)</option>
                   <option value="desc">Urutkan: Nama Z → A (Desc)</option>
@@ -1800,7 +1800,7 @@
                   </div>
                   <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800" x-text="st.category + ' • ' + st.item_id"></span>
                   <h4 class="font-bold text-sm text-slate-900" x-text="st.item_name"></h4>
-                  <p class="text-[11px] text-slate-500 truncate" x-text="'Spek: ' + (st.maker_type_spec || '-')"></p>
+                  <p class="text-[11px] text-slate-500 truncate" x-text="'Merk: ' + (st.maker_type_spec || '-')"></p>
                   <p x-show="st.category !== 'Alat' && st.expiry_date" class="text-[11px] text-slate-500">Exp: <b x-text="st.expiry_date"></b></p>
                   <div class="pt-1 border-t border-slate-100 text-xs space-y-0.5">
                     <p class="text-slate-600">Total Stok: <b class="text-slate-900" x-text="st.opname_total_display"></b></p>
@@ -1825,7 +1825,7 @@
                         <i class="fa-solid" :class="whSortOrder === 'asc' ? 'fa-arrow-up-a-z' : 'fa-arrow-down-z-a'"></i>
                       </button>
                     </th>
-                    <th class="px-3 py-2">Spek</th>
+                    <th class="px-3 py-2">Merk</th>
                     <th class="px-3 py-2">Batch / Info</th>
                     <th class="px-3 py-2">Total Stok</th>
                     <th class="px-3 py-2">Sisa Stok</th>
@@ -4313,9 +4313,20 @@
           <label class="block font-bold mb-1">Nama Barang *</label>
           <input type="text" x-model="whEditModal.data.item_name" required class="w-full px-3 py-2 border rounded-xl" />
         </div>
+        <div>
+          <label class="block font-bold mb-1">Mata Kuliah Pengusul</label>
+          <input type="text" list="whEditCourseSuggestionsList" x-model="whEditModal.data.course_name"
+                 placeholder="Contoh: Fisiologi Tumbuhan / Ilmu Tanah (opsional)..."
+                 class="w-full px-3 py-2 border rounded-xl" />
+          <datalist id="whEditCourseSuggestionsList">
+            <template x-for="c in getCourseHistoryOptions()" :key="c">
+              <option :value="c"></option>
+            </template>
+          </datalist>
+        </div>
         <div :class="whEditModal.data.category === 'Alat' ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'">
           <div>
-            <label class="block font-bold mb-1">Maker / Type / Spek</label>
+            <label class="block font-bold mb-1">Maker / Type / Merk</label>
             <input type="text" list="makerHistoryList" x-model="whEditModal.data.maker_type_spec" class="w-full px-3 py-2 border rounded-xl" />
           </div>
           <div x-show="whEditModal.data.category === 'Alat'">
