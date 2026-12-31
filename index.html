@@ -4367,14 +4367,14 @@
           <div>
             <label class="block font-bold text-slate-800 mb-1">Kuantitas &amp; Satuan Kuantitas *</label>
             <div class="flex gap-1.5">
-              <input type="number" step="any" min="0" x-model.number="whEditModal.data.qty_available" :required="['Bahan', 'Bahan Kimia'].includes(whEditModal.data.category)" class="w-full px-3 py-2 border bg-white rounded-xl" />
+              <input type="number" step="any" min="0" x-model.number="whEditModal.data.qty_available" @input="onWhEditQtyInput()" :required="['Bahan', 'Bahan Kimia'].includes(whEditModal.data.category)" class="w-full px-3 py-2 border bg-white rounded-xl" />
               <input type="text" list="unitHistoryList" x-model="whEditModal.data.qty_unit" placeholder="Pack / Botol" class="w-24 px-2 py-2 border bg-white rounded-xl" />
             </div>
           </div>
           <div>
             <label class="block font-bold text-emerald-950 mb-1">Stok &amp; Satuan Stok *</label>
             <div class="flex gap-1.5">
-              <input type="number" step="any" min="0" x-model.number="whEditModal.data.stock_qty" :required="['Bahan', 'Bahan Kimia'].includes(whEditModal.data.category)" class="w-full px-3 py-2 border border-emerald-300 bg-white rounded-xl" />
+              <input type="number" step="any" min="0" x-model.number="whEditModal.data.stock_qty" @input="onWhEditStockInput()" :required="['Bahan', 'Bahan Kimia'].includes(whEditModal.data.category)" class="w-full px-3 py-2 border border-emerald-300 bg-white rounded-xl" />
               <input type="text" list="unitHistoryList" x-model="whEditModal.data.stock_unit" @input="whEditModal.data.unit = whEditModal.data.stock_unit" placeholder="Pcs / mL / gr" class="w-24 px-2 py-2 border border-emerald-300 bg-white rounded-xl" />
             </div>
           </div>
