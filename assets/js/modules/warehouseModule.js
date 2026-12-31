@@ -439,6 +439,7 @@ export function createWarehouseModule() {
       ) || (this.flattenedWarehouseInLogs() || []).find((log) => log.item_id === item.item_id);
 
       const resolvedTrxDate = item.entry_date || matchedInLog?.trx_date || new Date().toISOString().slice(0, 10);
+      const resolvedCourse = (item.proposing_course && item.proposing_course !== '-' ? item.proposing_course : '') || (matchedInLog?.course && matchedInLog.course !== '-' ? matchedInLog.course : '');
 
       const initQty = Number(item.qty_available || 0);
       const initStock = Number(item.stock_qty ?? item.qty_available ?? 0);
@@ -457,6 +458,7 @@ export function createWarehouseModule() {
           category: cat,
           trx_date: resolvedTrxDate,
           item_name: item.item_name || '',
+          course_name: resolvedCourse,
           maker_type_spec: item.maker_type_spec || '',
           unit: item.unit || '',
           batch_lot: itemBatch,
@@ -507,13 +509,15 @@ export function createWarehouseModule() {
     async submitWhEditModal() {
       try {
         const d = { ...this.whEditModal.data };
+        d.course_name = String(d.course_name || '').trim();
+        d.proposing_course = d.course_name;
         if (['Bahan', 'Bahan Kimia'].includes(d.category)) {
           d.qty_unit = String(d.qty_unit || '').trim();
           d.stock_unit = String(d.stock_unit || d.unit || '').trim();
           d.unit = d.stock_unit || d.unit;
         }
         const res = await this.runGas('apiUpdateWarehouseStockItem', this.session.token, d);
-        this.recordInputHistory(d.maker_type_spec, d.unit);
+        this.recordInputHistory(d.maker_type_spec, d.unit, d.course_name);
         if (['Bahan', 'Bahan Kimia'].includes(d.category) && d.qty_unit) {
           this.recordInputHistory('', d.qty_unit);
         }
